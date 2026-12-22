@@ -1,14 +1,15 @@
 'use strict';
 const atlas=document.createElement('div');
 atlas.id='atlas';atlas.hidden=true;document.body.append(atlas);
-atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 赛 道 选 择</small><h2>${campus?'北京大学 · 燕园':'晴湾海岸'}</h2>
+atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 赛 道 选 择</small><h2>${activeMap.title}</h2>
 <p>${(L/1000).toFixed(2)} 公里　·　${gates.length} 道检查门　·　${best?format(best):'暂无纪录'}</p></div>
 <div id="destinations"></div>
 <button id="returnDrive">返回驾驶　Esc</button>
-<small>${campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
+<small>${beijing?'三环主题压缩环线，逆时针行驶。自由驾驶有社会车辆，比赛封路。':campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
 const postcard=document.createElement('aside');postcard.hidden=true;postcard.id='postcard';document.body.append(postcard);
 let prior=false,activeSite=-1;
 function drawOverview(){
+ if(beijing)return cityMap();
  if(rally){
  $('destinations').parentElement.querySelector('p').textContent='起跑 420 米后左北右南，穿门选线。';
  return ridgeMap()
@@ -38,7 +39,7 @@ function drawOverview(){
  ctx.restore();ctx.font='bold 22px Arial';ctx.fillStyle='#fff';ctx.fillText('↑ N',36,55)
 }
 function openAtlas(){
- if(campus)$('destinations').parentNode.querySelector('p').textContent=(L/1000).toFixed(2)+' 公里　·　'+gates.length+' 道检查门　·　'+(best?format(best):'暂无纪录');
+ if(campus||beijing)$('destinations').parentNode.querySelector('p').textContent=(L/1000).toFixed(2)+' 公里　·　'+gates.length+' 道检查门　·　'+(best?format(best):'暂无纪录');
  if(!atlas.hidden){closeAtlas();return}
  prior=paused;paused=true;silence();clearKeys();$('overlay').hidden=true;
  atlas.hidden=false;postcard.hidden=true;drawOverview()

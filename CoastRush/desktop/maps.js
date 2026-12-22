@@ -15,6 +15,31 @@ function yunlingPaths(){
  [9810,152],[9950,70],[10110,123],[10200,271],[10310,353],[10460,325],[10590,193],[10720,149],[10960,279],[11110,201],[11260,98],[11410,130],[11500,80],[11600,16]];
  return [south,north].map(path=>[...start,...path,...end])
 }
+
+// A compressed, original counter-clockwise circuit, not a navigation map.
+const ringScale=1.07;
+function thirdRingPath(){
+ const route=[[2070,-580],[2070,-260],[2070,20],[2080,360],[2050,630],[2100,940],
+ [2050,1240],[1890,1470],[1560,1640],[1210,1690],[940,1640],[750,1670],
+ [410,1760],[110,1760],[-240,1760],[-510,1720],[-830,1760],[-1210,1720],
+ [-1470,1620],[-1710,1630],[-1930,1490],[-2040,1230],[-2010,890],
+ [-2060,620],[-2060,300],[-2060,0],[-2060,-320],[-2010,-670],[-2070,-1040],
+ [-2000,-1310],[-1820,-1520],[-1510,-1660],[-1200,-1630],[-990,-1680],
+ [-700,-1730],[-310,-1670],[10,-1720],[300,-1700],[570,-1610],[830,-1610],
+ [1120,-1720],[1450,-1690],[1730,-1590],[1930,-1430],[2050,-1140],[2070,-840]];
+ return [route.map(([x,s])=>[x*ringScale,s*ringScale])]
+}
+function thirdRingHeight(x,s){
+ x/=ringScale;s/=ringScale;
+ const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+ const ramp=(d,a,b)=>1-ease((abs(d)-a)/b);
+ // Open cut on the west side and two elevated approaches.
+ return 1.2+12*ramp(s+1650,190,420)*ramp(x-310,660,410)
+  +8*ramp(x-2030,120,320)*ramp(s-860,160,320)
+  -9*ramp(x+2060,100,350)*ramp(s-90,260,280)
+  +4*ramp(s-1700,100,350)*ramp(x+900,180,260)
+}
+
 const stageDefaults={
  kind:'stage',halfWidth:10.8,gravelHalf:10,fork:420,split:490,recovery:359,
  branches:['south','north'],gateInterval:635
@@ -33,6 +58,9 @@ const mapConfigs=[
   previousKey:'muchen100-timed',linePrefix:'muchen100-stage-v2-',merge:9200,finish:9900,
   paths:()=>[muchenPath(false),muchenPath(true)],height:muchenHeight,gravel:q=>q.l>=3000&&q.l<9800,
   gateDivisions:24,tunnels:[muchenBore]},
+ {id:'beijing',title:'北京 · 深夜三环',raceName:'三环竞速',kind:'circuit',
+  previousKey:'beijing-third-ring-v1',halfWidth:11.6,gateCount:24,gateWindow:85,
+  height:thirdRingHeight,paths:thirdRingPath},
  {id:'coast',title:'晴湾海岸',raceName:'环岛赛',kind:'circuit',halfWidth:10.4,
   previousKey:'coastrush-best',gateCount:11,gateWindow:90,
   height:(x,s)=>2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022),
@@ -56,4 +84,5 @@ const requestedMap=new URLSearchParams(location.search).get('map')||new URLSearc
 const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
 const recordKey=previousRecordKey+'-wide';
+const beijing=mapId==='beijing';
 const rally=activeMap.kind==='stage',campus=mapId==='pku',muchen=mapId==='muchen';

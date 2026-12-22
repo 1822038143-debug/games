@@ -87,24 +87,31 @@ function songyun(relief,noise,hash){
   Object.assign(sh.uniforms,shadeUniforms,{environmentTint,meadow:{value:grassMap},scree:{value:strata}});
   sh.vertexShader='varying vec3 hill;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhill=position;');
   sh.fragmentShader=sunShader+'uniform sampler2D meadow,scree; uniform vec3 environmentTint; varying vec3 hill;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 face=abs(normalize(cross(dFdx(hill),dFdy(hill))));
+   vec3 axis=pow(face,vec3(3.));
+   axis/=max(.001,axis.x+axis.y+axis.z);
    vec2 slopeUV=vec2(hill.x+.33*hill.z,hill.y*.84+hill.z*.48);
    vec3 fine=texture2D(meadow,hill.xz*.20).rgb;
    vec3 clump=texture2D(meadow,hill.zx*.019).rgb;
    float fold=texture2D(scree,slopeUV.yx*.012).r;
    slopeUV+=vec2(fold*2.3,fold*.74);
-   float rock=texture2D(scree,slopeUV*vec2(.018,.029)).r;
-   float crack=texture2D(scree,slopeUV.yx*.038).r-.5;
+   // Project each band onto all three faces to keep grain on steep cuts.
+   vec3 uv=hill*vec3(.021,.032,.021);
+   vec3 coarse=vec3(texture2D(scree,uv.zy).r,texture2D(scree,uv.xz).r,texture2D(scree,uv.xy).r);
+   float rock=dot(coarse,axis);
+   vec3 grainUV=hill*vec3(.067,.089,.067)+.073*coarse;
+   float veining=dot(axis,vec3(texture2D(scree,grainUV.zy).r,texture2D(scree,grainUV.xz).r,texture2D(scree,grainUV.xy).r));
+   float crack=veining-.5;
    float cover=smoothstep(.16,.89,vColor.r+crack*.96);
    float snow=${muchen?'smoothstep(.02,.47,vColor.g)':'smoothstep(255.,328.,hill.y)'}*smoothstep(.11,.88,vColor.g+crack*.45+(rock-.5)*.71);
    vec3 granite=mix(vec3(.094,.102,.126),vec3(.35,.29,.24),clamp(rock+.59*crack,0.,1.));
    vec3 moss=(fine*.57+clump*.43)*vec3(1.17,1.9,1.1)+vec3(.05,.057,.024);
    moss=mix(moss,vec3(.28,.27,.14),smoothstep(.12,.35,clump.r)*.53);
    float seams=texture2D(scree,slopeUV*vec2(.084,.23)).r;
-   vec3 face=abs(normalize(cross(dFdx(hill),dFdy(hill))));
-   float sideRock=texture2D(scree,vec2(hill.z*.037,hill.y*.058)).r;
-   float crossRock=texture2D(scree,hill.xy*vec2(.042,.071)).r;
-   float veining=mix(crossRock,sideRock,smoothstep(.22,.78,face.x));
-   granite*=.33+.53*seams+.25*fold+.69*veining;
+   float fault=smoothstep(.045,.12,abs(rock-.42+crack*.31));
+   float lamina=hill.y*.63+hill.x*.061-hill.z*.13+rock*2.+crack*.31;
+   float layer=smoothstep(.56,.97,cos(lamina*6.283))*(1.-smoothstep(.12,.67,fwidth(lamina)));
+   granite*=vec3(.94,.98,1.04)*(.44+.33*seams+.19*fold+.77*veining)*(.73+.27*fault-.2*layer);
    cover*=smoothstep(.16,.67,face.y+.25*crack);
    float chips=texture2D(scree,hill.xz*.58).r;
    moss*=.82+.34*chips;
@@ -172,7 +179,7 @@ function songyun(relief,noise,hash){
    wild.quad(a,b,up(b,h),up(a,h),color(i%3?0x858f59:0xc6b983))
   }
  }
- return {inside,plant,bed,strata}
+ return {inside,plant,bed,strata,rockMaterial:mat}
 }
 
 // The trunk and radial boughs are close-range geometry. Distant trees keep

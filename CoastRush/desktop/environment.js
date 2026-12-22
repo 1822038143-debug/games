@@ -5,10 +5,11 @@ const seasons=[
  {name:'秋',fog:0xd2b995,sun:0xffd5a0,tint:0xffe0b4},
  {name:'冬',fog:0xb9c8d4,sun:0xd7e7ff,tint:0xdbeaff}
 ];
-let seasonIndex=1,nightMode=false;
+let seasonIndex=1,nightMode=beijing;
 function applyEnvironment(){
  const season=seasons[seasonIndex];
- scene.fog.color.setHex(nightMode?0x101a2b:season.fog);
+ scene.fog.color.setHex(nightMode?(beijing?0x131c36:0x101a2b):season.fog);
+ if(beijing)cityLight.value=nightMode?1:0;
  environmentTint.value.setHex(nightMode?0x465c86:season.tint);
  environmentHemisphere.color.setHex(nightMode?0x536887:(seasonIndex===3?0xdce9ff:0xfffaff));
  environmentHemisphere.groundColor.setHex(nightMode?0x182131:(seasonIndex===3?0x8998a8:0xc3a596));

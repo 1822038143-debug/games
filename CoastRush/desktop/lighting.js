@@ -45,7 +45,7 @@ function refreshLightField(){
  }
  if(panorama.image&&center.distanceToSquared(lastProbe)>14*14){
  lastProbe.copy(center);
- let hide=[...roster.map(a=>a.root),gate,marks],visible=hide.map(a=>a.visible);
+ let hide=[...roster.map(a=>a.root),...traffic.map(a=>a.root),gate,marks],visible=hide.map(a=>a.visible);
  hide.forEach(a=>a.visible=false);
  probe.position.copy(center);probe.position.y+=1.22;sky.position.copy(probe.position);
  probe.update(renderer,scene);sky.position.copy(camera.position);
@@ -73,7 +73,7 @@ const lacquer=`
 // Normal and height variation on the asphalt break up the reflected image.
 const roadMirror=new THREE.PerspectiveCamera(),roadVP=new THREE.Matrix4();
 const mirrorBuffer=new THREE.WebGLRenderTarget(864,486,{minFilter:THREE.LinearFilter});
-const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(rally?'cr-rally-weather':'cr-weather',rally?'0':'1'))}};
+const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(beijing?'cr-bj-weather':rally?'cr-rally-weather':'cr-weather',rally?'0':'1'))}};
 const mirrorShader=`
  uniform sampler2D wetFilm;
  uniform mat4 roadView;
@@ -94,7 +94,7 @@ const mirrorShader=`
 let wetFirst=true;
 function updatePavement(){
  if(!wetUniforms.rainGloss.value)return;
- if(!wetFirst&&!racing()&&abs(p.v)<.015&&!glance&&!input.lookLeft&&!input.lookRight&&roadMirror.userData.h===camera.matrixWorld.elements.join(','))return;
+ if(!beijing&&!wetFirst&&!racing()&&abs(p.v)<.015&&!glance&&!input.lookLeft&&!input.lookRight&&roadMirror.userData.h===camera.matrixWorld.elements.join(','))return;
  wetFirst=!panorama.image;roadMirror.userData.h=camera.matrixWorld.elements.join(',');
  const center=pos(p,0,0,.062);
  let normal=new V(ground(p.x-1,p.s)-ground(p.x+1,p.s),2,ground(p.x,p.s+1)-ground(p.x,p.s-1)).normalize();

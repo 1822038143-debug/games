@@ -67,6 +67,40 @@ function checkGround(){
  }
  return {samples,overlap,missing,minGap,failures}
 }
+// Test the visible structure triangles against the drivable corridor, including
+// overhead decks and vertical surfaces missed by downward pavement samples.
+function checkClearance(){
+ const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:['grade-separations','beijing-skyline','piers-and-streetlights','ring-barriers'];
+ const boxes=new Map();
+ for(const road of roads)for(let d=0;d<road.len;d+=2){
+  const q=sample(d,road),keyName=key(q.x,q.s);
+  if(!boxes.has(keyName))boxes.set(keyName,[]);
+  boxes.get(keyName).push({q,y:ground(q.x,q.s),c:cos(q.h),s:sin(q.h)})
+ }
+ const zone=new THREE.Box3(new V(-11,.13,-1.04),new V(11,5.5,1.04));
+ const tri=new THREE.Triangle(),hits=[];
+ let tested=0;
+ for(const name of names)scene.getObjectByName(name).traverse(o=>{
+  if(!o.isMesh)return;
+  const attr=o.geometry.attributes.position;
+  for(let i=0;i<attr.count;i+=3){
+   const vertices=[0,1,2].map(k=>new V().fromBufferAttribute(attr,i+k).applyMatrix4(o.matrixWorld));
+   const bounds=new THREE.Box3().setFromPoints(vertices).expandByScalar(12);
+   for(let x=Math.floor(bounds.min.x/32);x<=Math.floor(bounds.max.x/32);x++)
+   for(let z=Math.floor(-bounds.max.z/32);z<=Math.floor(-bounds.min.z/32);z++)
+   for(const {q,y,c,s} of boxes.get(x*4096+z)||[]){
+    if(!bounds.containsPoint(new V(q.x,y,-q.s)))continue;
+    for(let k=0;k<3;k++){
+     const v=vertices[k],dx=v.x-q.x,ds=-v.z-q.s;
+     [tri.a,tri.b,tri.c][k].set(dx*c-ds*s,v.y-y,dx*s+ds*c)
+    }
+    tested++;
+    if(zone.intersectsTriangle(tri)&&hits.length<5)hits.push({name,d:q.l})
+   }
+  }
+ });
+ return {tested,hits}
+}
 // Steer and brake through the normal fixed-step simulation, including AI and collisions.
 function driveRace(side){
  const preview=side==="preview";
@@ -115,7 +149,7 @@ function driveRace(side){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
  let failed=false;
  try{
-  for(const map of process.argv.length>2?process.argv.slice(2):['muchen','rally','coast','pku']){
+  for(const map of process.argv.length>2?process.argv.slice(2):['muchen','rally','coast','pku','beijing']){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    page.setDefaultTimeout(60000);
    const errors=[];
@@ -136,10 +170,37 @@ function driveRace(side){
     assert.ok(terrain.samples>1000&&!terrain.overlap&&!terrain.missing);
     if(process.env.COASTRUSH_TERRAIN_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     await shot('start');
+    if(['beijing','muchen','rally'].includes(map)){
+     const clearance=await page.evaluate(checkClearance);
+     console.log('clearance',clearance);
+     assert.ok(clearance.tested>10000&&!clearance.hits.length);
+    }
+    if(map==='beijing'){
+     assert.ok(await page.evaluate(()=>nightMode&&wetUniforms.rainGloss.value===1&&traffic.some(a=>a.root.visible)));
+     assert.ok(await page.evaluate(()=>{
+      begin(false);
+      for(let i=0;i<1/step;i++)logic(step);
+      if(traffic[0].l<62)return false;
+      p=driver(traffic[0].l-4.72,2);p.v=52;logic(step);
+      if(p.v>20)return false;
+      for(const d of [150,2090,4100,7900,11500,14860])for(const side of [-1,1]){
+       p=driver(d,side*9);p.h+=side*.36;p.v=65;
+       for(let i=0;i<.7/step;i++){
+        logic(step);
+        if(nearest(p.x,p.s).d>10.75)return false
+       }
+      }
+      begin(true);draw(0);
+      const hidden=traffic.every(a=>!a.root.visible);
+      begin(false);return hidden&&traffic.length===36
+     }));
+     await page.keyboard.press('n')
+    }
+
 
     await page.keyboard.press('Tab');
     assert.equal(await page.locator('#atlas').isVisible(),true);
-    if(map==='muchen')await shot('atlas');
+    if(map==='muchen'||map==='beijing')await shot('atlas');
     await page.keyboard.press('Escape');
     await page.keyboard.down('w');
     await page.waitForFunction(()=>p.v>1);
@@ -160,6 +221,12 @@ function driveRace(side){
     assert.equal(await page.locator('#environment').textContent(),'夏季 · 夜');
     if(map==='muchen')await shot('night');
     await page.keyboard.press('n');
+    if(map==='beijing'){
+     await page.keyboard.press('n');
+     for(const [d,label] of [[320,'cbd'],[3970,'stadium'],[7900,'passage'],[12450,'bridge']]){
+      await page.evaluate(d=>{p=driver(d);view(0,true);draw(0)},d);await shot(label)
+     }
+    }
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
     assert.ok(await page.evaluate(()=>paused&&racing()));
@@ -168,9 +235,9 @@ function driveRace(side){
     await page.evaluate(()=>begin(false));
 
     if(map==='muchen'){
-     assert.ok(await page.evaluate(()=>['muchen-snow-pines','muchen-gravel-shoulders','gravel-surface','九曲岭-walls','九曲岭-roof'].every(n=>!!scene.getObjectByName(n))));
+     assert.ok(await page.evaluate(()=>['muchen-snow-pines','muchen-gravel-shoulders','gravel-surface','九曲岭-walls','九曲岭-roof','九曲岭-rock-shell','pine-trunks','pine-boughs','alpine-snow-boughs'].every(n=>!!scene.getObjectByName(n))));
 
-     for(const [side,d,name] of [[0,310,'fork'],[0,5400,'bore'],[1,4600,'snow'],[1,7400,'gravel'],[0,-45,'finish'],[0,-1,'runoff']]){
+     for(const [side,d,name] of [[0,310,'fork'],[0,5100,'portal'],[0,5400,'bore'],[1,4600,'snow'],[1,7400,'gravel'],[0,-45,'finish'],[0,-1,'runoff']]){
       await page.evaluate(([side,d])=>{
        p={...driver(),...sample(d<0?stages[side].len+d:d,stages[side])};
        if(d===-1)p.x=finishX+48;

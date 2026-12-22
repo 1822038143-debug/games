@@ -314,7 +314,7 @@ function buildRidge(){
  block(u,4.85,1.1,.7,co);
  if(i%2===0){rod(u,up(u,6),.065,0x212b35);block(up(u,2.3),.18,3.8,1.16,co)}
  }
- buildTunnels();
+ buildTunnels(passDetail.rockMaterial,noise,passDetail.strata);
  for(let b of [env,lines,paving])b.finish(shaded(basic(0xffffff,{map:b===paving?asphalt:null,vertexColors:true}),b))
 }
 if(rally)buildRidge();

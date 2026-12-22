@@ -73,6 +73,7 @@ function format(t){let ms=Math.floor(t*1000);return Math.floor(ms/60000)+':'+Str
 function tell(str,duration=1.45){$('message').textContent=str;notice=duration}
 function begin(race){
  if(rally)stageStart();
+ if(beijing)resetTraffic();
  if(muchen)best=0;
  mode=race?'race':'free';paused=finished=false;
  time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
@@ -82,11 +83,11 @@ function begin(race){
  r.route=rally?stages[i%2]:main;
  r.point=sample(r.d,r.route,r.lane);pose(r.model,r.point,0)
  }
- $('overlay').hidden=true;$('mode').textContent=race?(rally?(muchen?'单人计时':'云岭拉力'):campus?'燕园竞速':'环岛竞速'):'自由驾驶';
- $('info').textContent=muchen?'沐尘100 · 南北双线':rally?'高原 · 南北双线':(campus?'北京大学 · 燕园':'晴湾海岸')+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
+ $('overlay').hidden=true;$('mode').textContent=race?(rally?(muchen?'单人计时':'云岭拉力'):activeMap.raceName):'自由驾驶';
+ $('info').textContent=muchen?'沐尘100 · 南北双线':rally?'高原 · 南北双线':activeMap.title+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
  $('race').innerHTML='';$('message').textContent='';
  $('edgeHint').hidden=true;$('prompt').hidden=race;$('flash').textContent='';
- placeGate(gates[0]);gate.visible=race||(!rally&&!campus);clearTrails();
+ placeGate(gates[0]);gate.visible=race||mapId==="coast";clearTrails();
 }
 function resume(){
  if(finished){begin(false);return}
@@ -136,7 +137,7 @@ function logic(dt){
  if(countdown>0){countdown=max(0,countdown-dt);return}
  time+=dt;
  let before={x:p.x,s:p.s};
- drive(p,input,dt);p.braking=input.brake||input.slide;
+ drive(p,input,dt);if(beijing)moveTraffic(dt);p.braking=input.brake||input.slide;
  if(p.drift>.35&&abs(p.side)>2){drift+=abs(p.side)*dt;tell('漂移　'+Math.round(drift)+' m',.75)}else if(p.drift<.1)drift=0;
  if(!racing()){
  if(rally)return;
@@ -146,7 +147,7 @@ function logic(dt){
  if(idx<0)idx=0;
  if(idx!==checkpoint){checkpoint=idx;placeGate(gates[checkpoint])}
  }
- gate.visible=!campus&&!!near.p&&near.d<22;return
+ gate.visible=mapId==='coast'&&!!near.p&&near.d<22;return
  }
  for(let r of rivals){
  if(r.done)continue;
@@ -198,7 +199,7 @@ function mapDraw(){
  function disc(x,y,r,col){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill()}
  disc(0,0,221,'#102239ba');c.strokeStyle='#ffffffe0';c.lineWidth=4;c.stroke();c.clip();
  c.save();c.rotate(-p.h);c.scale(scale,scale);c.translate(-p.x,p.s);
- if(campus)paintCampusMap(c);else if(!rally){c.beginPath();for(let s=p.s-240;s<=p.s+245;s+=6)c.lineTo(coast(s),-s);
+ if(campus)paintCampusMap(c);else if(mapId==='coast'){c.beginPath();for(let s=p.s-240;s<=p.s+245;s+=6)c.lineTo(coast(s),-s);
  c.lineTo(-500,-p.s-250);c.lineTo(-500,-p.s+250);c.fillStyle='#259bb790';c.fill()}
  function route(arr,col,w){
  c.beginPath();for(let i=0;i<arr.length;i+=2){let pt=arr[i];c.lineTo(pt.x,-pt.s)}
@@ -272,6 +273,7 @@ marks.frustumCulled=false;scene.add(marks);
 let trace=[],markIndex=0;
 function clearTrails(){trace=[];markIndex=0;trailPositions.fill(0);trailAttr.needsUpdate=true}
 function effects(dt){
+ if(beijing)cityFrame();
  if(rally)stageDust(dt);
  if(muchen)snowEffects(dt);
  if((p.drift>.22||p.braking&&p.v>23)&&!p.grass){
@@ -317,7 +319,7 @@ function audio(){
 }
 function changeWeather(){
  wetUniforms.rainGloss.value=1-wetUniforms.rainGloss.value;wetFirst=true;
- saveItem(rally?'cr-rally-weather':'cr-weather',wetUniforms.rainGloss.value);
+ saveItem(beijing?'cr-bj-weather':rally?'cr-rally-weather':'cr-weather',wetUniforms.rainGloss.value);
  $('weather').textContent=wetUniforms.rainGloss.value?'雨后　H':'干燥　H';
  tell(wetUniforms.rainGloss.value?'雨后路面':'干燥路面')
  }
@@ -355,7 +357,7 @@ let previous=performance.now(),accum=0;
 function draw(dt){
  pose(player,p,dt);
  if(racing())for(let r of rivals){r.model.root.visible=!r.done&&hypot(r.point.x-p.x,r.point.s-p.s)<290;if(r.model.root.visible)pose(r.model,r.point,dt)}
- effects(dt);view(dt);if(rally)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ effects(dt);view(dt);if(rally||beijing)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);
@@ -366,6 +368,11 @@ function frame(now){
  draw(dt)
 }
 const edgeHint=document.createElement('div');edgeHint.id='edgeHint';edgeHint.hidden=true;edgeHint.textContent='擦边减速';$('hud').append(edgeHint);
+if(beijing){
+ document.title='COAST RUSH · '+activeMap.title;
+ $('go').childNodes[1].textContent=' 开始三环竞速 ';
+ $('start').textContent='开始三环竞速'
+}
 if(rally)setupRally();if(campus)$("go").childNodes[1].textContent=" 开始燕园赛 ";begin(false);
 // Only reposition the initial free drive. Enter and race restarts still use the grid.
 if(mapId==='rally'&&new URLSearchParams(location.search).get('preview')==='songyun'){

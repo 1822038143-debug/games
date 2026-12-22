@@ -91,9 +91,10 @@ if(this.xyz.length>45000){
    geo.setAttribute(key,new THREE.BufferAttribute(dst,size))
   }
   const tile=mesh(geo,mat,group);
-  if(rally){
+  if(rally||beijing){
    tile.matrixAutoUpdate=false;
-   if(mat.userData.detailRange)limitDetail(tile,mat.userData.detailRange);
+   if(beijing)limitDetail(tile,mat.userData.detailRange||1350);
+   else if(mat.userData.detailRange)limitDetail(tile,mat.userData.detailRange);
    else if(this===wild)limitDetail(tile,340);
    else if(this===env||this===lines)limitDetail(tile,1030);
    else if(mat.alphaTest)limitDetail(tile,1550);
@@ -238,6 +239,7 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  #endif
  #ifdef ROAD
  vec2 tile=vMapUv*3.5;
+${beijing?' tile.y*= '+(Math.round(L/4)/(L/4)).toFixed(9)+';':''}
  vec3 nor=texture2D(roadN,tile).rgb*2.-1.;
  vec3 asphaltCol=texture2D(map,tile).rgb;
  vec3 eye=normalize(cameraPosition-wp);
@@ -435,7 +437,7 @@ function landscape(){
  const soft=texture(128,128,c=>{let g=c.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'#0009');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)});
  shade.finish(basic(0x231832,{map:soft,transparent:true,depthWrite:false}));
 }
-if(!campus&&!rally)landscape();
+if(mapId==='coast')landscape();
 
 
 

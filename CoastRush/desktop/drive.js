@@ -159,7 +159,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
  // Gravity opposes a climb and assists the descent. Leave a stopped car parked.
  let gravity=0;
- if(rally&&!bench&&abs(p.v)>.15){
+ if((rally||beijing)&&!bench&&abs(p.v)>.15){
  let fx=sin(p.h),fs=cos(p.h);
  gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5,-.2,.2)
  }
@@ -183,6 +183,14 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  for(let o of obstacles.get(key(p.x,p.s))||[]){
   let a=p.x-o.x,b=p.s-o.s,d=hypot(a,b);
   if(d<o.r+1&&d>0)bump(a/d,b/d,o.r+1-d)
+ }
+ if(beijing){
+  const n=nearest(p.x,p.s,true);
+  if(n.p){
+   const q=sample(n.l),limit=q.w-carClearance(tune,p.h-q.h);
+   if(n.d>limit)bump((q.x-p.x)/n.d,(q.s-p.s)/n.d,n.d-limit)
+  }
+  return
  }
  if(campus){campusCollision(p,bump);return}
  if(rally){

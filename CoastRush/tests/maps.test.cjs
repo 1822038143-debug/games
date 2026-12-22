@@ -10,7 +10,7 @@ function load(search,hash=''){
  return code=>vm.runInContext(code,ctx)
 }
 const cases=[
- ['pku',9,'yanyuan-best-wide'],['coast',11,'coastrush-best-wide'],
+ ['beijing',24,'beijing-third-ring-v1-wide'],['pku',9,'yanyuan-best-wide'],['coast',11,'coastrush-best-wide'],
  ['rally',[29,27],'cr-ridge-long-best-wide'],['muchen',[27,28],'muchen100-timed-wide']
 ];
 for(const [id,counts,key] of cases)test(id+' route, timing and gate edges',()=>{
@@ -29,6 +29,17 @@ for(const [id,counts,key] of cases)test(id+' route, timing and gate edges',()=>{
     assert.ok(crosses(a,b,g));assert.ok(!crosses(b,a,g))
    }
   })
+ }`)
+});
+test('Beijing closes at Guomao with passable ramps above and below ground',()=>{
+ load('?map=beijing')(`{
+  assert.ok(abs(L-15000)<10);
+  const end=main.at(-1);
+  assert.ok(hypot(end.x-main[0].x,end.s-main[0].s)<.01);
+  assert.ok(abs(delta(end.h-main[0].h))<.01);
+  const height=d=>{const a=sample(d);return ground(a.x,a.s)};
+  assert.ok(height(8000)<-7&&height(11900)>13);
+  for(let d=0;d<L;d+=2)assert.ok(abs(height(d+2)-height(d))<.12)
  }`)
 });
 test('default, hash, alias and query precedence',()=>{

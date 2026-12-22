@@ -8,11 +8,12 @@ const full=process.argv.includes('--full');
 const cameras={
  rally:[['approach',0,9000],['entry',0,9190],['pass',0,9260],['apex',0,9307],['exit',0,9400],['crest',0,9600],['wet',0,9260,true],
  ['tunnel-in',0,4395],['tunnel-out',0,5190],['tunnel-end',0,5372],['gravel',1,10860]],
- pku:[['lake',0,950,true]],coast:[['coast',0,1350,true]]
+ pku:[['lake',0,2309,true,.53]],coast:[['coast',0,1350,true]]
 };
 async function capture(page,scene){
  await page.evaluate(scene=>{
-  const [,side,d,wet]=scene;
+  const [,side,d,wet,look=0]=scene;
+  input.lookRight=look;
   paused=true;
   if(rally)setBranch(side);
   p=driver(d,0);p.v=30;p.gravel=!!main[Math.floor(d/L*(main.length-1))].gravel;
@@ -63,6 +64,7 @@ async function measure(){
  try{
   const errors=[];
   for(const [map,views] of Object.entries(cameras)){
+   if(process.env.COASTRUSH_MAP&&map!==process.env.COASTRUSH_MAP)continue;
    const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
    page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(-500))}});

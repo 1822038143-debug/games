@@ -64,11 +64,39 @@
 - `CoastRush/desktop/` 包含赛道、物理、车辆模型和界面源码。上级目录的 JS 资源文件包含本地贴图和车辆数据，移动文件时应保留目录结构。
 - 可选构建命令为 `node CoastRush/desktop/build.cjs`。在仓库根目录执行后生成可单独复制的 `CoastRush/CoastRush.html`，无需安装 npm 依赖。
 
+## 松云垭口桌面样段
+
+[直接试玩云岭南线 9.00 km](CoastRush/desktop/index.html?map=rally&preview=songyun)。沿路到 9.60 km，9.26 km 处观察发卡弯指向、山体和两侧植被。按 H 对比干湿路面。Enter 从比赛起点重新发车。直接打开游戏不带预览参数时仍从原起点开始。
+
+- 本轮以整合沐尘双线的 `aca12d7` 为基线。赛道数据入口为 [maps.js](CoastRush/desktop/maps.js)，统一管理地图 ID、旧别名、路线生成函数、路宽、检查门参数和成绩键。新增地图还要添加首页入口、场景构建和回归用例。
+- [songyun.js](CoastRush/desktop/songyun.js) 细分云岭南线可见的近坡和山壁。道路旁网格为 5 米，外侧山体为 10 米。地表按坡度、光照和高度混合草地、岩石与雪线。新增草木按绘制三角形落地，使用独立随机序列，保留原有驾驶碰撞。样段外沿用原场景，其他路段也可能看到同一片远山。
+- [world.js](CoastRush/desktop/world.js) 按里程与横向位置添加车辙、修补痕和雨后反射强弱。只改外观。远景裁剪按云岭静态物件的类别和距离执行。
+- 如需分开复核，`1868d6d` 含注册和地形修复，`54f99a0` 加入山体林带，`053014c` 加入路面细节，`6ce12a3` 修复雨后倒影。用 `git worktree add --detach ../coastrush-check 1868d6d` 在独立目录打开改造前的版本，也可替换为上面各提交号。正式回退按相反顺序对需要撤销的提交使用 `git revert`。
+
+## 固定机位与性能对照
+
+在仓库根目录用 PowerShell 执行，选择一个空的输出目录。基线源码独立展开，两个版本均由同一份测试脚本拍摄。需安装 Chrome 和 Playwright。可设置 `COASTRUSH_NODE_MODULES` 指定模块目录。
+
+```powershell
+git worktree add --detach ../coastrush-aca12d7 aca12d7
+$env:COASTRUSH_SOURCE = (Resolve-Path ../coastrush-aca12d7/CoastRush/desktop/index.html).Path
+node CoastRush/tests/benchmark.cjs work/bench/before --full
+Remove-Item Env:COASTRUSH_SOURCE
+node CoastRush/tests/benchmark.cjs work/bench/final --full
+node CoastRush/tests/compare.cjs work/bench
+```
+
+打开 `work/bench/compare.html`，左右拖动查看同机位前后截图。该工具核对浏览器、显卡、分辨率、镜头与机位列表。只需要截图时请用单独的目录并省略 `--full`，避免覆盖已有的帧时间数据。可通过 `COASTRUSH_MAP` 限定拍摄地图。
+
+基准采用 1440 × 900、像素比 1、A3 Rally #20、夏季白天和干燥路面。追车镜头沿同一条 600 米轨迹以 30 m/s 循环，三轮各预热 15 秒再采集 60 秒，逐项取中位数。帧时间按浏览器相邻动画帧的实际间隔计算，包含浏览器调度。绘制次数包含主镜头、阴影和反射。五次重开记录渲染器中的几何体和纹理数量。实车操控由下方物理回归另测。
+
 ## 桌面回归测试
 
-在项目根目录运行 `node --test CoastRush/tests/physics.test.cjs`，检查沐尘路线、坡度、碰撞和车辆性能。
+在项目根目录运行 `node --test CoastRush/tests/physics.test.cjs CoastRush/tests/maps.test.cjs`，检查地图别名、过门方向、坡度、碰撞和车辆性能。
 
 安装 Playwright 并准备好 Chrome 后，运行 `node CoastRush/tests/desktop.cjs`。脚本会从首页进入四张地图，检查操作、路面网格和五款车的完赛情况。全程驾驶由脚本逐步输入转向、油门和刹车，按游戏的物理步长加速仿真。截图默认保存在系统临时目录下的 `coastrush-tests`。可用环境变量 `COASTRUSH_BUNDLE` 指定离线构建文件，用 `COASTRUSH_OUTPUT` 指定截图目录。
+
+设置 `COASTRUSH_TERRAIN_ONLY=1` 可只查路面与地面。脚本在约 3 米长的每个路段中点，采样中心和两侧路缘内 20 厘米处，另含拉力起终点缓冲区。它比较实际渲染网格的高度，无法排除采样点之间或树石、隧道壳体等独立物件的穿插。
 
 ## 来源
 

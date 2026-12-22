@@ -1,5 +1,5 @@
 'use strict';
-const stageName=i=>i===1?'北线':'南线',lineKey=i=>(muchen?'muchen100-stage-v2-':'cr-ridge-pass-')+(i?'north':'south');
+const stageName=i=>i===1?'北线':'南线',lineKey=i=>activeMap.linePrefix+activeMap.branches[i];
 let secondGate,dustCloud;
 const lineBanners=rally?trailColors.map((col,i)=>basic(0xffffff,{map:texture(128,768,(c,w,h)=>{
  c.fillStyle=col;c.fillRect(0,0,w,h);c.fillStyle='#0a1a28';c.fillRect(0,0,w,66);

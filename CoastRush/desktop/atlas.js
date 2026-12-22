@@ -3,7 +3,7 @@ const atlas=document.createElement('div');
 atlas.id='atlas';atlas.hidden=true;document.body.append(atlas);
 atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 赛 道 选 择</small><h2>${campus?'北京大学 · 燕园':'晴湾海岸'}</h2>
 <p>${(L/1000).toFixed(2)} 公里　·　${gates.length} 道检查门　·　${best?format(best):'暂无纪录'}</p></div>
-<div id="destinations"></div><button id="otherRoute">切换至${campus?'晴湾海岸':'北京大学 · 燕园'}　↗</button>
+<div id="destinations"></div>
 <button id="returnDrive">返回驾驶　Esc</button>
 <small>${campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
 const postcard=document.createElement('aside');postcard.hidden=true;postcard.id='postcard';document.body.append(postcard);
@@ -65,7 +65,7 @@ if(campus)landmarks.forEach((l,i)=>{
  $('destinations').append(btn)
 });
 $('routes').onclick=$('change').onclick=openAtlas;
-$('otherRoute').onclick=()=>{location.search=campus?'?map=coast':'?map=pku'};
+
 $('returnDrive').onclick=closeAtlas;
 addEventListener('keydown',e=>{
  if(document.getElementById('garage')?.hidden===false)return;
@@ -118,14 +118,16 @@ function ridgeMap(){
  }
  c.restore()
 }
-const extraRoute=document.createElement('button');
-extraRoute.id='newRoute';extraRoute.textContent=rally?'切换至晴湾海岸　↗':'云岭拉力赛　 /　南北双线　↗';
-extraRoute.onclick=()=>{location.search=rally?'?map=coast':'?map=rally'};
-$('otherRoute').before(extraRoute);
-const rallyLink=document.createElement('button');
-rallyLink.textContent=muchen?'云岭拉力赛　 /　竞速　↗':'沐尘100　 /　单人计时　↗';
-rallyLink.onclick=()=>{location.search=muchen?'?map=rally':'?map=muchen'};
-extraRoute.before(rallyLink);
+const alternatives=mapConfigs.filter(config=>config!==activeMap);
+alternatives.forEach((config,i)=>{
+ const button=document.createElement('button');
+ if(i===alternatives.length-1)button.id='otherRoute';
+ else if(i===0)button.id='newRoute';
+ button.textContent=(config.label||'切换至'+config.title)+'　↗';
+ button.dataset.map=config.id;
+ button.onclick=()=>{location.search='?map='+encodeURIComponent(config.id)};
+ $('returnDrive').before(button)
+});
 if(rally){
  let body=$('destinations').parentElement;
  body.querySelector('h2').textContent=raceName;

@@ -48,7 +48,7 @@ for(let j of [-1,1]){
  box(a,carbon,.28*j,.23,0,1,.48,.7)
 }
 function placeGate(g,group=gate){
- if(rally)for(let side of group.children)side.children[1].material=g.l===490?lineBanners[+(g.s>0)]:banner;
+ if(rally)for(let side of group.children)side.children[1].material=g.l===activeMap.split?lineBanners[+(g.s>0)]:banner;
  group.position.copy(pos(g));group.rotation.y=-g.h;
  group.children.forEach((c,i)=>{let x=(i?1:-1)*(g.w+.75);c.position.set(x,pos(g,x).y-group.position.y,0)})
 }
@@ -63,7 +63,7 @@ let rivals=[];
  model.glass.opacity=.87;model.driverHead.visible=true;
  model.root.traverse(o=>{if(o.isMesh&&o.name)o.visible=true});model.far=false
  }
- rivals=muchen?[]:roster.filter(m=>m!==player).map((model,i)=>({model,lane:[-1.8,4.8,-4.7,0][i],pace:(rally?[.88,.81,.74,.91]:[.985,.965,.94,.91])[i]}));
+ rivals=activeMap.solo?[]:roster.filter(m=>m!==player).map((model,i)=>({model,lane:[-1.8,4.8,-4.7,0][i],pace:(rally?[.88,.81,.74,.91]:[.985,.965,.94,.91])[i]}));
  $('currentModel').textContent=activeSpec.make+' '+activeSpec.name
  }
  assignGrid();
@@ -120,7 +120,7 @@ function recover(){
  d=roadPt&&l>=low&&l<=high?l:low;
  if(roadPt&&l>high&&l<high+120)d=high;
  if(!rally&&checkpoint===gates.length-1&&l<120)d=high;
- if(rally&&checkpoint===splitGate)d=359;
+ if(rally&&checkpoint===splitGate)d=activeMap.recovery;
  if(rally&&checkpoint===splitGate+1)d=max(d,gates[splitGate].l);
  penalty+=3;tell('已复位　+3 秒')
  }else{

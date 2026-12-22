@@ -7,7 +7,7 @@ const test=require('node:test');
 const THREE=require('../vendor/three.min.js');
 const ctx=vm.createContext({THREE,URLSearchParams,location:{search:'?map=muchen',hash:''},assert});
 const run=source=>vm.runInContext(source,ctx);
-for(const file of ['routes','specs','muchen','passes','drive']){
+for(const file of ['routes','specs','muchen','passes','maps','drive']){
  run(fs.readFileSync(path.join(__dirname,'../desktop',file+'.js'),'utf8'))
 }
 

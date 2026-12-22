@@ -1,11 +1,4 @@
 'use strict';
-const mapId=new URLSearchParams(location.search).get('map')||new URLSearchParams(location.hash.slice(1)).get('map');
-const muchen=['muchen','muchen100','muchen-north','muchen-south'].includes(mapId);
-const rally=muchen||mapId==='rally';
-const campus=!rally&&mapId!=='coast';
-const previousRecordKey=muchen?'muchen100-timed':rally?'cr-ridge-long-best':campus?'yanyuan-best':'coastrush-best';
-const recordKey=previousRecordKey+'-wide';
-const raceName=muchen?'沐尘100':rally?'云岭拉力赛':campus?'燕园赛':'环岛赛';
 // Digitized against the 1650 px wide PKU main campus plan, north up.
 // One map unit is assigned 2.15 game metres, with generous curve radii.
 const X=u=>(u-475)*2.15,S=v=>(620-v)*2.15;

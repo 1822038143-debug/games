@@ -257,12 +257,12 @@ function buildYanyuan(){
  for(let i=0;i<shore.length;i++){
  let [x,s]=shore[i],[a,b]=shore[(i+1)%shore.length],n=Math.ceil(hypot(a-x,b-s)/2.6);
  for(let j=0;j<n;j++){
- let u=mix(x,a,j/n),v=mix(s,b,j/n);if(nearest(u,v,true).d<cityHalf+2.2)continue;solid(u,v,1.52);
+ let u=mix(x,a,j/n),v=mix(s,b,j/n);if(nearest(u,v,true).d<activeMap.halfWidth+2.2)continue;solid(u,v,1.52);
  rod(P(u,.006,v),P(u,rand(.22,.89),v),1.84,0x817565,rand(.39,1.44),6)
  }
  }
  for(let d=7;d<L;d+=29){
- let p=sample(d,main,-cityHalf-1.3);
+ let p=sample(d,main,-activeMap.halfWidth-1.3);
  if(insideArea(p.x,p.s,shore)||nearest(p.x,p.s).d<6)continue;
  if(p.s<S(641)&&p.s>S(704)&&p.x>X(722))continue;
  if(abs(p.s-S(550))<25&&p.x>X(764))continue;
@@ -276,14 +276,14 @@ function buildYanyuan(){
  }
  for(let i=0;i<main.length-1;i++){
  let a=main[i],b=main[i+1];for(let side of [-1,1]){
- let r=side*(cityHalf+.34);
+ let r=side*(activeMap.halfWidth+.34);
  let pt=pos(a,r);if(roads.slice(1).some(arr=>arr.some(v=>hypot(v.x-pt.x,v.s+pt.z)<5)))continue;
  let q=(p,r,y)=>pos(p,r*side,0,y);
  for(let j=0;j<3;j++){
  let f=j/3,u=(j+1)/3-.006;
  const l=(x,y,t)=>q(a,x,y).lerp(q(b,x,y),t);
- env.quad(l((cityHalf+.02),.09,f),l((cityHalf+.02),.21,f),l((cityHalf+.02),.21,u),l((cityHalf+.02),.09,u),color(0x857d73));
- env.quad(l((cityHalf+.02),.21,f),l((cityHalf+.34),.21,f),l((cityHalf+.34),.21,u),l((cityHalf+.02),.21,u),color(0xd2c4b2));
+ env.quad(l((activeMap.halfWidth+.02),.09,f),l((activeMap.halfWidth+.02),.21,f),l((activeMap.halfWidth+.02),.21,u),l((activeMap.halfWidth+.02),.09,u),color(0x857d73));
+ env.quad(l((activeMap.halfWidth+.02),.21,f),l((activeMap.halfWidth+.34),.21,f),l((activeMap.halfWidth+.34),.21,u),l((activeMap.halfWidth+.02),.21,u),color(0xd2c4b2));
  }
  }
  }
@@ -299,6 +299,7 @@ function buildYanyuan(){
  const groundMeshes=[];
  for(let batch of [turf,lines,paving,env]){
  let m=batch.finish(shaded(basic(0xffffff,{map:batch===paving?asphalt:null,vertexColors:true}),batch));
+ if(batch===turf)m.name='terrain';
  if(batch!==env)groundMeshes.push(m)
  }
  windowsBatch.finish(basic(0xffffff,{vertexColors:true,map:glassGrid}));

@@ -5,10 +5,7 @@ const V=THREE.Vector3;
 let seed=3225;
 function rnd(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296}
 const rand=(a,b)=>mix(a,b,rnd());
-function ground(x,s){
- if(muchen)return muchenHeight(x,s);
- if(rally)return ridgeHeight(x,s);
- if(campus)return 0;return 2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022)}
+const ground=activeMap.height;
 function coast(s){return -32+6*sin(s*.025)+4*sin(s*.061)}
 const roads=[], cells=new Map();
 const key=(x,s)=>Math.floor(x/32)*4096+Math.floor(s/32);
@@ -34,15 +31,8 @@ function road(coords,loop=false,width=5){
  arr.len=l;roads.push(arr);return arr
 }
 // Dimensions are game metres. Tunnel approaches use collinear control points.
-const asphaltHalf=10.8,gravelHalf=10,cityHalf=9.2,coastHalf=10.4;
-const mergeX=muchen?9200:11650, finishX=muchen?9900:13050;
-// Free-drive run-off is paved beyond the timed course in both directions.
+const {halfWidth:asphaltHalf,gravelHalf,merge:mergeX,finish:finishX,tunnels=[]}=activeMap;
 const startBarrier=-38,endBarrier=finishX+90;
-const tunnels=muchen?[muchenBore]:[
- {name:'云杉岭',from:3770,to:4450,s:-400,route:0},
- {name:'赤石峡',from:7510,to:8220,s:220,route:1},
- {name:'风口山',from:11980,to:12540,s:0,route:2}
-];
 const tubeAt=(x,s,pad=0)=>tunnels.find(t=>x>=t.from-pad&&x<=t.to+pad&&abs(s-t.s)<15);
 function tubeSlope(t,x){if(muchen)return 4+.007*(x-t.from);return 28*sin((t.from+t.to)*.00063)+.006*x+.019*t.s+(x-(t.from+t.to)*.5)*.007}
 function gravelAt(x,s){return s>0&&x>490&&x<mergeX-70&&!tubeAt(x,s,55)}
@@ -63,23 +53,12 @@ function ridgeHeight(x,s){
  return passHeight(x,s,height);
 }
 function stageRoads(){
- const start=[[0,0],[120,0],[300,0],[390,0],[420,0]];
- const end=[[11650,0],[11690,0],[11800,0],[11930,0],[12590,0],[12660,0],[12800,27],[12940,0],[13050,0]];
- const south=[[470,-16],[585,-98],[775,-235],[910,-413],[1070,-490],[1310,-450],[1470,-510],[1650,-695],[1840,-765],[2100,-705],[2250,-536],[2280,-315],[2360,-228],[2530,-243],[2690,-370],[2890,-362],[3090,-528],[3250,-553],[3480,-440],[3610,-400],[3720,-400],[4500,-400],[4620,-400],
- [4800,-258],[5030,-181],[5310,-199],[5510,-159],[5690,-173],[5778,-231],[5770,-305],[5670,-354],
- [5460,-343],[5250,-378],[5120,-361],[5030,-407],[5030,-494],[5110,-545],[5270,-541],[5460,-565],
- [5710,-520],[5910,-550],[5980,-624],[5950,-700],[5840,-746],[5680,-769],[5560,-758],[5420,-786],
- [5375,-848],[5440,-895],[5680,-881],[5890,-842],[6120,-854],[6310,-771],[6440,-603],[6610,-502],
- [6740,-521],[6810,-650],[6970,-770],[7180,-718],[7340,-521],[7490,-457],[7680,-503],[7830,-330],[8050,-238],[8300,-330],[8490,-601],[8690,-743],[8930,-739],[9090,-490],[9320,-388],[9570,-512],[9750,-709],[9950,-755],[10140,-683],[10340,-386],[10530,-225],[10770,-260],[11010,-468],[11230,-413],[11400,-230],[11530,-78],[11600,-16]];
- const north=[[470,16],[620,86],[755,99],[854,186],[920,202],[1010,150],[1095,159],[1190,258],[1315,295],[1410,245],[1490,131],[1585,113],[1730,191],[1865,205],[1945,294],[2040,302],[2175,195],[2270,181],[2410,254],[2510,250],[2650,130],[2790,119],[2890,182],[3000,169],[3180,285],[3340,322],[3600,150],[3780,96],[4020,245],[4230,325],[4400,178],[4610,110],[4830,225],[4930,346],[5060,345],[5300,103],[5480,90],[5640,200],[5810,220],[6080,95],[6200,123],[6380,315],[6520,361],[6740,233],[6890,150],[7100,256],[7290,220],[7440,220],[8290,220],[8390,220],[8550,111],[8810,80],[9040,114],[9250,82],[9370,108],[9395,180],[9325,228],
- [9120,203],[8940,234],[8770,202],[8680,243],[8670,319],[8760,369],[8980,345],[9210,382],[9500,356],[9720,282],
- [9810,152],[9950,70],[10110,123],[10200,271],[10310,353],[10460,325],[10590,193],[10720,149],[10960,279],[11110,201],[11260,98],[11410,130],[11500,80],[11600,16]];
- return [south,north].map((path,i)=>{
- const a=road(muchen?muchenPath(i):[...start,...path,...end],false,asphaltHalf);
- a.fork=420;a.merge=a.find(q=>q.x>=mergeX).l;a.north=!!i;
+ return activeMap.paths().map((path,i)=>{
+ const a=road(path,false,asphaltHalf);
+ a.fork=activeMap.fork;a.merge=a.find(q=>q.x>=mergeX).l;a.north=!!i;
  for(let j=0;j<a.length;j++){
  let q=a[j],turn=abs(delta(a[min(j+10,a.length-1)].h-a[max(0,j-10)].h));
- q.gravel=!!i&&(muchen?q.l>=3000&&q.l<9800:gravelAt(q.x,q.s));
+ q.gravel=!!i&&activeMap.gravel(q);
  // Flare the inside and outside shoulders through sharper turns.
  q.w=(q.gravel?gravelHalf:asphaltHalf)+(q.x>500&&q.x<mergeX-75?clamp((turn-.24)*1.65,0,1.35):0);
  }
@@ -88,7 +67,8 @@ function stageRoads(){
 }
 const stages=rally?stageRoads():[];
 let branch=-1;
-let main=rally?stages[0]:campus?road(circuit,true,cityHalf):road([[0,0],[0,52],[0,85],[18,174],[140,272],[161,388],[40,502],[4,616],[26,818],[156,952],[380,965],[570,870],[720,900],[878,810],[900,643],[750,475],[732,340],[851,148],[790,-40],[570,-110],[496,-270],[300,-330],[109,-260],[12,-154],[0,-60]],true,coastHalf);
+if(!rally)activeMap.paths().forEach((points,i)=>road(points,i===0,i?activeMap.sideWidth:activeMap.halfWidth));
+let main=roads[0];
 let L=main.len;
 function sample(d,arr=main,offset=0){
  d=!rally&&arr===main?(d%L+L)%L:clamp(d,0,arr.len);
@@ -96,14 +76,6 @@ function sample(d,arr=main,offset=0){
  while(i>0&&arr[i].l>d)i--;while(i<arr.length-2&&arr[i+1].l<d)i++;
  let p=arr[i],q=arr[i+1],t=(d-p.l)/(q.l-p.l),h=p.h+t*delta(q.h-p.h);
  return {x:mix(p.x,q.x,t)+cos(h)*offset,s:mix(p.s,q.s,t)-sin(h)*offset,h,l:d,w:mix(p.w,q.w,t)}
-}
-if(campus){
- for(let path of [[[628,540],[625,492],[625,416],[629,360]],[[593,480],[655,481],[724,482],[787,482],[829,479]],[[629,601],[680,602],[724,597],[792,596]],[[518,413],[523,396],[555,395]],[[654,358],[640,375],[641,397],[669,429],[707,442],[741,431],[784,441],[820,449]]])road(survey(path),false,4.1);
-}else if(!rally){
-road([[157,360],[320,415],[447,329],[600,316],[730,370]]);
-road([[380,965],[325,773],[460,600],[447,329],[400,100],[559,-120]]);
-road([[0,614],[130,680],[325,773],[587,672],[890,635]]);
-road([[116,-265],[244,-61],[400,100],[590,115],[850,150]]);
 }
 function nearest(x,s,onlyMain=false){
  let dist=Infinity,point=null,l=0;
@@ -131,10 +103,11 @@ function gateSite(arr,d,window){
 }
 const splitGate=1;
 const stageGates=stages.map(a=>{
- const lengths=[320,490];
- const count=muchen?24:Math.round((a.merge-490)/635);
+ const {split}=activeMap;
+ const lengths=[320,split];
+ const count=activeMap.gateDivisions||Math.round((a.merge-split)/activeMap.gateInterval);
  for(let j=1;j<count;j++){
- const d=gateSite(a,mix(490,a.merge,j/count),145),q=sample(d,a);
+ const d=gateSite(a,mix(split,a.merge,j/count),145),q=sample(d,a);
  if(!tubeAt(q.x,q.s,28))lengths.push(d)
  }
  lengths.push(a.merge+114,a.len-382,a.len);
@@ -148,9 +121,9 @@ function stageProgress(arr,d){
  if(d<arr.merge)return arr.fork+(d-arr.fork)/(arr.merge-arr.fork)*3000;
  return arr.fork+3000+(d-arr.merge)/(arr.len-arr.merge)*860
 }
-const circuitGateCount=campus?9:11;
+const circuitGateCount=activeMap.gateCount;
 let gates=rally?stageGates[0]:Array.from({length:circuitGateCount},(_,i)=>{
- const l=i===circuitGateCount-1?L:gateSite(main,(i+1)*L/circuitGateCount,campus?65:90);
+ const l=i===circuitGateCount-1?L:gateSite(main,(i+1)*L/circuitGateCount,activeMap.gateWindow);
  return {...sample(l),l}
 });
 function crosses(a,b,g){

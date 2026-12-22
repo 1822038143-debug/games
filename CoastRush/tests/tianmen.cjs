@@ -74,7 +74,8 @@ const assert=require('node:assert/strict');
    check(best===Math.min(...results.map(r=>r[1]))&&Number(localStorage.getItem(recordKey))===best,'best time');
    return results
   });
-  assert.equal(stats.length,5);
+  assert.equal(stats.length,6);
+  assert.ok(stats.some(([id])=>id==='su7-ultra'));
   assert.deepEqual(errors,[]);
   console.log('Tianmen OK',stats)
  }finally{await browser.close()}

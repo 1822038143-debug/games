@@ -69,9 +69,9 @@ test('All cars stay inside tunnel walls and mountain rails in free driving',()=>
   }
  }
 }`));
-test('Gravel, shoulders and speed recovery for all five cars',()=>run(`{
+test('Gravel, shoulders and speed recovery for all cars',()=>run(`{
  const keys={gas:1,brake:0,right:0,left:0,slide:0,boost:0};
- assert.equal(fleet.length,5);
+ assert.equal(fleet.length,6);
  for(const spec of fleet){
   const road=driver(150),shoulder=driver(150,13);
   road.v=shoulder.v=45;
@@ -81,7 +81,7 @@ test('Gravel, shoulders and speed recovery for all five cars',()=>run(`{
   drive(loose,keys,step,spec);assert.ok(loose.gravel&&loose.v<road.v);
   activeSpec=spec;
   for(let i=0;i<40/step;i++)drive(shoulder,keys,step,spec,'asphalt');
-  assert.equal(gearAt(shoulder.v*3.6),spec.gears)
+  assert.equal(gearAt(shoulder.v*3.6),spec.electric?'D':spec.gears)
  }
 }`));
 
@@ -98,4 +98,44 @@ test('Finish remains clear and the paved run-off ends at a visible barrier',()=>
   }
  }
  setBranch(-1)
+}`));
+
+test('SU7 Ultra uses single-speed drive, bounded regeneration and electric boost',()=>run(`{
+ const spec=fleet.find(c=>c.id==='su7-ultra');
+ assert.ok(spec.electric&&spec.gears===1);
+ const keys={gas:1,brake:0,right:0,left:0,slide:0,boost:0};
+ const simulate=(car,controls,n)=>{for(let i=0;i<n;i++)drive(car,{...keys,...controls},step,spec,'asphalt')};
+ const car=driver();
+ simulate(car,{},240);
+ assert.ok(car.v*3.6>100&&car.v*3.6<110);
+ simulate(car,{},45/step);
+ assert.ok(abs(car.v*3.6-spec.limit)<.01);
+ simulate(car,{boost:1},120);
+ assert.ok(car.firing&&car.v*3.6>spec.limit&&abs(car.boost-.75)<.001);
+ const braking={...car},idle={...driver(),boost:.3},reverse={...idle,v:-20};
+ simulate(car,{gas:0},60);
+ simulate(braking,{gas:0,brake:1},60);
+ assert.ok(car.regen&&braking.v<car.v&&braking.boost>car.boost&&car.boost>.75);
+ simulate(car,{gas:0},600);
+ assert.equal(car.boost,1);
+ for(const test of [idle,reverse]){
+  simulate(test,{gas:0},120);
+  assert.equal(test.boost,.3);assert.equal(test.regen,0)
+ }
+}`));
+
+test('SU7 Ultra recharges more slowly on throttle without adding drag or pulsing at empty boost',()=>run(`{
+ const ev=fleet.find(c=>c.id==='su7-ultra'),gas=fleet.find(c=>c.id==='458');
+ const keys={gas:1,brake:0,right:0,left:0,slide:0,boost:0};
+ const car={...driver(),v:30,boost:.2},other={...car},full={...car,boost:1},empty={...car,boost:0};
+ for(let i=0;i<1/step;i++){
+  drive(car,keys,step,ev,'asphalt');
+  drive(other,keys,step,gas,'asphalt');
+  drive(full,keys,step,ev,'asphalt');
+  drive(empty,{...keys,boost:1},step,ev,'asphalt')
+ }
+ assert.ok(abs(car.boost-.24)<1e-9&&abs(other.boost-.247)<1e-9);
+ assert.equal(car.regen,0);assert.equal(car.v,full.v);assert.equal(full.boost,1);
+ assert.equal(empty.boost,0);assert.ok(!empty.firing);
+ drive(empty,keys,step,ev,'asphalt');assert.ok(empty.boost>0)
 }`));

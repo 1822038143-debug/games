@@ -126,7 +126,9 @@ await press('h');await press('n');
 assert.equal(await page.evaluate(()=>cityWeather),3);
 await press('b');await page.selectOption('#skyOptions','1');await page.locator('[data-race="2"]').click();await page.click('#goCity');
 assert.ok(await page.evaluate(()=>racing()&&cityEvent===2&&cityWeather===1));
-for(let car=1;car<=5;car++){
+const carCount=await page.locator("#choices button").count();
+assert.equal(carCount,6);
+for(let car=1;car<=carCount;car++){
  await page.evaluate(()=>begin(false));await press('g');await press('Digit'+car);await press('Enter');
  assert.equal(await page.evaluate(()=>activeIndex),car-1);
  for(let i=1;i<6;i++){

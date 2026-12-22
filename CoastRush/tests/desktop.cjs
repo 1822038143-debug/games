@@ -251,7 +251,9 @@ function driveRace(side){
      }
     }
 
-    for(let car=1;car<=5;car++){
+    const carCount=await page.locator("#choices button").count();
+    assert.equal(carCount,6);
+    for(let car=1;car<=carCount;car++){
      await page.evaluate(()=>begin(false));
      await page.keyboard.press('g');
      await page.keyboard.press('Digit'+car);

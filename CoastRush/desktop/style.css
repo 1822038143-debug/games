@@ -31,9 +31,9 @@
 #stats{margin:2vh 0}#stats>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #fff2;padding:1.05vh 0;font-size:14px;color:#cadae6}#stats b{font:italic 900 clamp(18px,1.65vw,34px) Arial;color:white}#stats small{font-size:13px;color:#c2d4e7}
 #gPaint{display:flex;gap:1vw;margin:1.9vh 0 3vh}#gPaint button{border-radius:50%;width:clamp(18px,1.85vw,36px);aspect-ratio:1;border:1px solid #fff6}#gPaint button.active{outline:2px solid white;outline-offset:3px}
 #applyCar{width:100%;background:#ffdb23;color:#0c1928;padding:1.6vh;border-radius:3px;font-weight:bold}
-#choices{position:absolute;display:grid;grid-template-columns:repeat(5,1fr);bottom:5%;left:4%;right:4%;gap:12px}
-#choices button{background:#0a192bc9;border:1px solid #8facc045;padding:2vh 1.7vw;text-align:left;transform:skew(-6deg);border-radius:3px}
-#choices strong{display:block;font:italic 900 clamp(16px,1.72vw,32px) Arial;margin-top:5px}
+#choices{position:absolute;display:grid;grid-template-columns:repeat(var(--cars),minmax(0,1fr));bottom:5%;left:4%;right:4%;gap:12px}
+#choices button{background:#0a192bc9;border:1px solid #8facc045;padding:2vh 1.1vw;text-align:left;transform:skew(-6deg);border-radius:3px}
+#choices strong{display:block;font:italic 900 clamp(14px,1.55vw,32px) Arial;margin-top:5px}
 #choices button span{color:#adbed3;font-size:13px}#choices .selected,#choices button:hover,.gTop button:hover{background:#ffdb23;color:#101e32}#choices .selected span,#choices button:hover span{color:#14243a}
 #gHint{position:absolute;bottom:21%;width:65%;text-align:center;color:#bfccdf;font-size:13px;text-shadow:0 1px 4px black;pointer-events:none}
 @media(max-height:680px){.gPanel{padding:12px;top:47%}#gName{font-size:26px;margin:3px 0}#stats{margin:8px 0}#stats>div{padding:4px}#choices button{padding:8px 15px}.gTop{top:2%}#gPaint{margin:10px 0 13px}}

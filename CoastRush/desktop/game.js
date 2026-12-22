@@ -54,6 +54,11 @@ function placeGate(g,group=gate){
 }
 let input={gas:0,brake:0,left:0,right:0,slide:0,boost:0},mode='free',paused=false,checkpoint=0,time=0,countdown=0,penalty=0,drift=0,notice=0,best=0,finished=false;
 try{best=+localStorage.getItem(recordKey)||0}catch{}
+// The starting grid has four opponent slots, independent of garage size.
+const gridSlots=[
+ {lane:-1.8,d:0,pace:.985,rally:.88},{lane:4.8,d:7,pace:.965,rally:.81},
+ {lane:-4.7,d:9,pace:.94,rally:.74},{lane:0,d:16,pace:.91,rally:.91}
+];
 let rivals=[];
  function assignGrid(){
  player=roster[activeIndex];activeSpec=player.spec;
@@ -63,7 +68,14 @@ let rivals=[];
  model.glass.opacity=.87;model.driverHead.visible=true;
  model.root.traverse(o=>{if(o.isMesh&&o.name)o.visible=true});model.far=false
  }
- rivals=activeMap.solo?[]:roster.filter(m=>m!==player).map((model,i)=>({model,lane:[-1.8,4.8,-4.7,0][i],pace:(rally?[.88,.81,.74,.91]:[.985,.965,.94,.91])[i]}));
+ const opponents=roster.filter(m=>m!==player);
+ // Give the new car a grid slot in road races, retaining the rally specialist on gravel.
+ if(!rally)opponents.sort((a,b)=>Number(a.spec.id==='trx')-Number(b.spec.id==='trx'));
+ rivals=activeMap.solo?[]:opponents.slice(0,gridSlots.length).map((model,i)=>{
+  const slot=gridSlots[i];
+  return {model,lane:slot.lane,pace:rally?slot.rally:slot.pace}
+ });
+ for(const label of document.querySelectorAll('.boostName'))label.textContent=activeSpec.electric?'电能加速':'氮气';
  $('currentModel').textContent=activeSpec.make+' '+activeSpec.name
  }
  assignGrid();
@@ -85,7 +97,7 @@ function begin(race){
  time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
  p=driver(0,1.8);if(beijing&&race)Object.assign(p,sample(0,cityEvents[cityEvent].route,1.8));clearKeys();view(0,true);pose(player,p,0);
  for(let [i,r] of rivals.entries()){
- r.model.root.visible=race;r.d=[0,7,9,16][i];r.v=0;r.done=false;r.push=0;
+ r.model.root.visible=race;r.d=gridSlots[i].d;r.v=0;r.done=false;r.push=0;
  r.route=rally?stages[i%2]:beijing?cityEvents[cityEvent].route:main;
  r.point=sample(r.d,r.route,r.lane);pose(r.model,r.point,0)
  }
@@ -354,7 +366,7 @@ function effects(dt){
  }else trace=[];
  for(let r of rotors)r.rotation.z+=dt*.67
 }
-let ctx,master,osc=[],noiseGain,tunnelSend,enabled=false;
+let electricAudio=false,ctx,master,osc=[],noiseGain,tunnelSend,enabled=false;
 function silence(){if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.035)}
 function sound(){
  if(!ctx){
@@ -378,9 +390,14 @@ function sound(){
 }
 function audio(){
  if(!enabled||paused)return;
- let v=abs(p.v)*3.6,rpm=activeSpec.rev*(34+min(54,v*1.12)+v%(activeSpec.limit/activeSpec.gears*1.07)*1.4),now=ctx.currentTime;
+ let v=abs(p.v)*3.6,rpm=activeSpec.electric?66+v*2.4:activeSpec.rev*(34+min(54,v*1.12)+v%(activeSpec.limit/activeSpec.gears*1.07)*1.4),now=ctx.currentTime;
  if(tunnelSend)tunnelSend.gain.setTargetAtTime(tubeAt(p.x,p.s)?.34:0,now,.09);
- master.gain.setTargetAtTime(input.gas?.17:.091,now,.061);
+ if(electricAudio!==!!activeSpec.electric){
+  electricAudio=!!activeSpec.electric;
+  osc.forEach((o,i)=>o.type=electricAudio?'sine':i?'triangle':'sawtooth')
+ }
+ const level=electricAudio?min(1,v/12)*(p.firing?.11:input.gas?.076:.041):input.gas?.17:.091;
+ master.gain.setTargetAtTime(level,now,.061);
  noiseGain.gain.setTargetAtTime(p.drift*.91+v*(p.gravel?.003:.0008)+(p.firing?.4:0),now,.05);
  osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm*[1,2.04,.51][i],now,.08))
 }

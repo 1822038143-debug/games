@@ -155,9 +155,22 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  p.steer=mix(p.steer,steer,1-exp(-dt*tune.steering*(steer?6.4:10)));
  p.drift=mix(p.drift,+(input.slide&&speed>10),1-exp(-dt*4.8));
  p.firing=input.boost&&p.boost>0&&p.v>3&&input.gas&&!off&&!input.slide;
- p.boost=clamp(p.boost+dt*(p.firing?-.25:input.boost?0:.047+.22*p.drift*abs(p.steer)),0,1);
+ // Keep the throttle recharge separate from regenerative drag and brake lights.
+ const recover=tune.electric&&!input.gas&&!input.slide&&p.v>2&&!off;
+ const regen=recover?min(1,(p.v-2)/10)*grip*(1-.25*loose):0;
+ p.regen=regen;
+ let recharge=input.boost?0:.047+.22*p.drift*abs(p.steer);
+ if(tune.electric){
+  const cruising=input.gas&&!input.brake&&!input.boost&&p.v>0;
+  recharge=cruising?.04:regen*(input.brake?.16:.058)
+ }
+ p.boost=clamp(p.boost+dt*(p.firing?-.25:recharge),0,1);
  let throttle=input.gas-input.brake;
  let acc=throttle*p.v<0?tune.stop*grip:throttle<0?6:tune.power-tune.drag*speed;
+ if(tune.electric&&throttle>0&&p.v>=0){
+  // Torque-limited launch, followed by a constant-power region (speed in m/s).
+  acc=min(tune.power*grip*(1-.25*loose),570/max(1,speed));
+ }
  if(gravel&&throttle*p.v<0)acc*=1-.23*loose;
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
  // Gravity opposes a climb and assists the descent. Leave a stopped car parked.
@@ -166,6 +179,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  let fx=sin(p.h),fs=cos(p.h);
  gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5+(p.rise||0)*cos(p.h-(p.axis||0)),-.2,.2)
  }
+ if(!input.brake)resistance+=regen*1.45;
  let v=p.v+dt*(throttle*acc-gravity+(p.firing?tune.nitro:0));
  v=Math.sign(v)*max(0,abs(v)-dt*resistance);
  if(!p.firing&&v>top)v=max(top,v-dt*5);

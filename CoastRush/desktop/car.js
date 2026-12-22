@@ -46,6 +46,7 @@ function pose(model,p,dt){
  }
  }
  model.steering.rotation.z=-(p.steer||0)*1.75;root.position.copy(pos(p,0,0,.094));
+ if(model.dashboard&&model===player&&camMode===3)model.dashboard(p);
  if(model.needles&&model===player){
  const speed=abs(p.v||0)*3.6,gear=Number(gearAt(speed))||1;
  const rev=clamp(.12+speed/model.spec.limit*model.spec.gears/gear*.85,.12,1);
@@ -56,7 +57,7 @@ function pose(model,p,dt){
  root.rotation.set(pitch,-p.h,roll,'YXZ');
  shell.position.y=(p.grass?.021:.003)*sin(p.s*1.7+p.x)*min(1,abs(p.v||0)*.05);shell.rotation.z=mix(shell.rotation.z,(p.steer||0)*min(.045,abs(p.v||0)*.0017)*(1+model.spec.ride),1-exp(-dt*7));shell.rotation.x=mix(shell.rotation.x,p.braking&&p.v>2?-.025:p.firing?.019:0,1-exp(-dt*8));
  for(let w of wheels){w.rotation.order="YXZ";w.rotation.x-=(p.v||0)*dt/(model.rad||.36);w.rotation.y=w.position.z<0?-(p.steer||0)*.21:0}
- for(let b of brakes)b.material.opacity=p.braking?1:.38;
+ for(let b of brakes)b.material.opacity=p.braking||p.regen>.8?1:.38;
  for(let j of jets)j.visible=!!p.firing;
 }
 

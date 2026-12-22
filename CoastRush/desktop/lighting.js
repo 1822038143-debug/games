@@ -73,7 +73,7 @@ const lacquer=`
 // Normal and height variation on the asphalt break up the reflected image.
 const roadMirror=new THREE.PerspectiveCamera(),roadVP=new THREE.Matrix4();
 const mirrorBuffer=new THREE.WebGLRenderTarget(864,486,{minFilter:THREE.LinearFilter});
-const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(beijing?'cr-bj-weather':rally?'cr-rally-weather':'cr-weather',rally?'0':'1'))}};
+const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(beijing?'cr-bj-weather':mountain?'cr-mountain-weather':rally?'cr-rally-weather':'cr-weather',(mountain||rally)?'0':'1'))}};
 const mirrorShader=`
  uniform sampler2D wetFilm;
  uniform mat4 roadView;

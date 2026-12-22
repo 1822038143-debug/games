@@ -74,3 +74,10 @@
 #goCity{background:#ffd036;color:#142136;font-weight:900}#backCity{background:transparent;color:#adc8dc;margin-top:8px}
 #citySpots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#citySpots button{padding:8px 1px;font-size:13px}
 @media(max-height:720px){.cityShell{width:min(940px,97vw)}.cityShell article{padding:12px 18px}.cityShell h2{font-size:24px}.cityShell h3{margin:9px 0 5px}#eventList button{padding:5px 12px}}
+#mountainRoute{border-left:4px solid #ffda2c;color:#ffdf51}
+#atlas>section{max-height:96vh;overflow:auto}
+#atlas .atlasBody{min-height:min-content}
+#atlas #overview{align-self:center}
+@media(max-height:800px){.atlasBody{gap:5px;padding:15px}.atlasBody button,#destinations button{padding:8px 12px}.atlasBody h2,.atlasBody p{margin:4px 0}}
+#hud.flying #map,#hud.flying #meter{display:none}
+#hud.flying #roadbook{top:auto;bottom:7%;border-color:#ffda2c}

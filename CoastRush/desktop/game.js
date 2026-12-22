@@ -72,6 +72,7 @@ function clearKeys(){for(let k in input)input[k]=0;document.querySelectorAll('.p
 function format(t){let ms=Math.floor(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')}
 function tell(str,duration=1.45){$('message').textContent=str;notice=duration}
 function begin(race){
+ if(mountain)$('hud').classList.remove('flying');
  if(rally)stageStart();
  if(beijing){
   gates=race?cityEvents[cityEvent].gates:ringGates;resetTraffic();
@@ -116,14 +117,24 @@ function menu(){
 }
 function finish(){
  finished=paused=true;clearKeys();silence();
+ if(mountain&&!racing()){
+  $('title').textContent='飞跃天门洞';
+  $('result').textContent='试驾完成　/　飞行 160 m　·　未计入比赛成绩';
+  $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent='从山脚开赛';return
+ }
  let rank=1+rivals.filter(r=>r.done).length,record=!best||time+penalty<best;
  if(record){best=time+penalty;saveItem(muchen?lineKey(branch):beijing?cityEvents[cityEvent].key:recordKey,best)}
  $('title').textContent=muchen?'沐尘100 · '+stageName(branch)+'完赛':'完赛　'+rank+' / '+(rivals.length+1);
  $('result').innerHTML='用时　'+format(time+penalty)+(record?'　新纪录！':'')+'<br>复位罚时　+'+penalty+' 秒　　个人最佳　'+format(best);
- $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent=beijing&&cityEvent?'重新挑战':'再赛一圈';if(rally)stageFinish()
+ $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent=mountain?'重新爬坡':beijing&&cityEvent?'重新挑战':'再赛一圈';if(rally)stageFinish()
 }
 function recover(){
- if(countdown>0)return;
+ if(countdown>0||p.flight?.cleared)return;
+ if(p.flight){
+  $('hud').classList.remove('flying');p=driver(L-96);
+  if(racing()){gate.visible=true;penalty+=3;tell('已返回跳台　+3 秒')}
+  clearTrails();view(0,true);return
+ }
  if(beijing){
   const q=racing()?cityProgress():cityMatch(p.x,p.s,p.lift||0);
   const a=racing()?cityEvents[cityEvent].route:avenues[q?.street||0];
@@ -140,12 +151,12 @@ function recover(){
  let low=checkpoint?gates[checkpoint-1].l:0,high=gates[checkpoint].l-24;
  d=roadPt&&l>=low&&l<=high?l:low;
  if(roadPt&&l>high&&l<high+120)d=high;
- if(!rally&&checkpoint===gates.length-1&&l<120)d=high;
+ if(!mountain&&!rally&&checkpoint===gates.length-1&&l<120)d=high;
  if(rally&&checkpoint===splitGate)d=activeMap.recovery;
  if(rally&&checkpoint===splitGate+1)d=max(d,gates[splitGate].l);
  penalty+=3;tell('已复位　+3 秒')
  }else{
- if(rally){let n=nearest(p.x,p.s);p=driver();if(n.p)Object.assign(p,sample(n.l,roads[n.p.id]));view(0,true);clearTrails();return}
+ if(rally||mountain){let n=nearest(p.x,p.s);p=driver();if(n.p)Object.assign(p,sample(n.l,roads[n.p.id]));view(0,true);clearTrails();return}
  let best=Infinity;
  for(let k of main){let d2=(k.x-p.x)**2+(k.s-p.s)**2;if(d2<best){best=d2;d=k.l}}
  tell('已回到环线')
@@ -155,11 +166,18 @@ function recover(){
 function logic(dt){
  if(notice>0&&(notice-=dt)<=0)$('message').textContent='';
  if(countdown>0){countdown=max(0,countdown-dt);return}
+ if(p.flight?.cleared){flightStep(dt);return}
+ const before={x:p.x,s:p.s};
+ if(!p.flight){
  time+=dt;
- let before={x:p.x,s:p.s};
  drive(p,input,dt);if(beijing)moveTraffic(dt);p.braking=input.brake||input.slide;
  if(p.drift>.35&&abs(p.side)>2){drift+=abs(p.side)*dt;tell('漂移　'+Math.round(drift)+' m',.75)}else if(p.drift<.1)drift=0;
  if(!racing()){
+ if(mountain){
+  raceEdge(p,activeSpec,dt);
+  if(crosses(before,p,gates.at(-1)))launchCar(p);
+  return
+ }
  if(rally||beijing)return;
  let near=nearest(p.x,p.s,true);
  if(near.p){
@@ -169,13 +187,22 @@ function logic(dt){
  }
  gate.visible=mapId==='coast'&&!!near.p&&near.d<22;return
  }
- for(let r of rivals){
+ }
+ if(racing())for(let r of rivals){
  if(r.done)continue;
+ if(r.point.flight){
+  r.done=flyCar(r.point,dt);r.d=L+r.point.flight.distance;
+  continue
+ }
  let h=sample(r.d,r.route).h,turn=abs(delta(sample(r.d+68,r.route).h-h));
  let spec=r.model.spec;let goal=min(spec.limit/3.6,(.88+.12*spec.steering)*r.pace*(campus?clamp(46-turn*29,16,42):clamp(61-turn*44,21,58)));
  if(rally){
  let dirt=r.route.north&&gravelAt(r.point.x,r.point.s);
  goal=(.99-.053*rivals.indexOf(r))*clamp((dirt?48:57)-turn*31,18,dirt?44:54)
+ }
+ if(mountain){
+  const next=abs(delta(sample(r.d+36).h-h));
+  goal=r.pace*clamp(47-31*max(turn,next),16,43);
  }
  if(beijing){
   if(cityEvent)goal=min(goal,cityPace(r.route,r.d));
@@ -184,7 +211,11 @@ function logic(dt){
  r.v+=clamp(goal-r.v,-spec.stop*dt,spec.power*.79*dt*r.pace);
  r.d+=r.v*dt;const lateral=r.lane+.36*sin(r.d*.036)+r.push;
  r.point=sample(r.d,r.route,beijing&&cityEvent?lateral*cityLaneFactor(r.route,r.d):lateral);r.point.v=r.v;
- if(r.d>=r.route.len)r.done=true;
+ if(r.d>=r.route.len){
+  if(mountain){launchCar(r.point);r.d=L;continue}
+  r.done=true
+ }
+ if(p.flight)continue;
  // Resolve side contact and bumper impacts in the rival's moving frame.
  r.push*=exp(-dt*1.8);
  let dx=p.x-r.point.x,ds=p.s-r.point.s;
@@ -207,11 +238,16 @@ function logic(dt){
  }
  }
  }
+ if(p.flight){flightStep(dt);return}
  raceEdge(p,activeSpec,dt);
  if(rally&&stageChoose(before))return;
  let g=gates[checkpoint];
  if(crosses(before,p,g)&&(!beijing||abs((p.lift||0)-(g.lift||0))<1.9)){
- if(checkpoint===gates.length-1){finish();return}
+ if(checkpoint===gates.length-1){
+  if(mountain){launchCar(p);gate.visible=false}
+  else finish();
+  return
+ }
  checkpoint++;placeGate(gates[checkpoint]);
  if(rally&&checkpoint===splitGate){placeGate(stageGates[1][splitGate],secondGate);secondGate.visible=true}
  tell(rally&&branch<0?(checkpoint===splitGate?'左北右南　穿门选线':'即将分线'):'通过检查点　'+checkpoint+' / '+gates.length,.83)
@@ -219,7 +255,7 @@ function logic(dt){
 }
 const map=$('map').getContext('2d'),dial=$('dial').getContext('2d');
 function mapDraw(){
- let c=map,scale=1.12;
+ let c=map,scale=mountain?1.66:1.12;
  c.clearRect(0,0,500,500);c.save();c.translate(250,250);
  function disc(x,y,r,col){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill()}
  disc(0,0,221,'#102239ba');c.strokeStyle='#ffffffe0';c.lineWidth=4;c.stroke();c.clip();
@@ -237,6 +273,9 @@ function mapDraw(){
  if(rally){
  for(let i of [0,1])if(branch===-1||branch===i)route(stages[i],trailColors[i],8);
  if(branch===-1)route(stages[0].filter(a=>a.x<420),'#ffe346',8);
+ }else if(mountain){
+ const n=nearest(p.x,p.s);
+ route(main.slice(max(0,Math.floor(n.l/3)-2),Math.ceil(n.l/3)+108),'#ffcf1a',9)
  }else if(!beijing)route(main,'#ffcf1a',8);if(campus)for(let site of landmarks){disc(site.x,-site.s,7,'#fff');disc(site.x,-site.s,5,'#c83f38')}
  let g=gates[checkpoint];
  if(rally&&secondGate.visible){const alt=stageGates[1][splitGate];disc(alt.x,-alt.s,10,trailColors[1])}
@@ -270,13 +309,13 @@ function hud(){
  const along=near?.p?g.l-near.l:d;
  // Distant gates can sit behind a mountain or beside an adjacent hairpin.
  // Suppress the floating target until it is on the current approach.
- const far=racing()&&(along>205||along< -18||d>215);
+ const far=racing()&&((mountain&&(along>88||22+along<d||d+18<along||along>0&&v.z>1))||along>205||along< -18||d>215);
  marker.hidden=far||(racing()&&(countdown>0||time<.8))||!gate.visible||(d<14&&!racing());
  if(!marker.hidden){
  let away=v.z>1||abs(v.x)>.92;
  marker.style.left=(away?(sin(atan2(g.x-p.x,g.s-p.s)-p.h)>0?91:9):50+v.x*50)+'%';
  marker.style.top=(away?45:clamp(50-v.y*50,22,65))+'%';
- $('gateName').textContent=away?'返回路线':checkpoint===gates.length-1?'终点':'检查点';
+ $('gateName').textContent=away?'返回路线':checkpoint===gates.length-1?(mountain?'起飞':'终点'):'检查点';
  $('distance').textContent=Math.round(d)+' m';
  marker.lastElementChild.style.transform='rotate('+(away?(marker.style.left==='91%'?-45:135):45)+'deg)'
  }
@@ -348,7 +387,7 @@ function audio(){
 function changeWeather(){
  if(beijing){setCityWeather([2,0,3,1][cityWeather]);return}
  wetUniforms.rainGloss.value=1-wetUniforms.rainGloss.value;wetFirst=true;
- saveItem(beijing?'cr-bj-weather':rally?'cr-rally-weather':'cr-weather',wetUniforms.rainGloss.value);
+ saveItem(mountain?'cr-mountain-weather':rally?'cr-rally-weather':'cr-weather',wetUniforms.rainGloss.value);
  $('weather').textContent=wetUniforms.rainGloss.value?'雨后　H':'干燥　H';
  tell(wetUniforms.rainGloss.value?'雨后路面':'干燥路面')
  }
@@ -385,8 +424,12 @@ oncontextmenu=e=>e.preventDefault();
 let previous=performance.now(),accum=0;
 function draw(dt){
  pose(player,p,dt);
- if(racing())for(let r of rivals){r.model.root.visible=!r.done&&(beijing?cityCarVisible(r.point,290):hypot(r.point.x-p.x,r.point.s-p.s)<290);if(r.model.root.visible)pose(r.model,r.point,dt)}
- effects(dt);view(dt);if(beijing)stormFrame(dt);if(rally||beijing)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ if(racing())for(let r of rivals){r.model.root.visible=!r.done&&(beijing?cityCarVisible(r.point,290):hypot(r.point.x-p.x,r.point.s-p.s)<290);if(r.model.root.visible){pose(r.model,r.point,dt);if(r.point.flight)poseFlight(r.model,r.point)}}
+ if(p.flight){
+  $('hud').classList.add('flying');
+  poseFlight(player,p);flightView();audio();renderer.render(scene,camera);return
+ }
+ effects(dt);view(dt);if(beijing)stormFrame(dt);if(rally||beijing)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(mountain)mountainHUD();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);
@@ -397,6 +440,7 @@ function frame(now){
  draw(dt)
 }
 const edgeHint=document.createElement('div');edgeHint.id='edgeHint';edgeHint.hidden=true;edgeHint.textContent='擦边减速';$('hud').append(edgeHint);
+if(mountain)setupMountain();
 if(beijing){
  document.title='COAST RUSH · '+activeMap.title;
  $('go').childNodes[1].textContent=' 开始三环竞速 ';

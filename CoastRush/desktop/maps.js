@@ -58,6 +58,8 @@ const mapConfigs=[
   previousKey:'muchen100-timed',linePrefix:'muchen100-stage-v2-',merge:9200,finish:9900,
   paths:()=>[muchenPath(false),muchenPath(true)],height:muchenHeight,gravel:q=>q.l>=3000&&q.l<9800,
   gateDivisions:24,tunnels:[muchenBore]},
+ {id:'tianmen',title:'天门山 · 99 道弯',raceName:'天门山爬坡赛',kind:'climb',halfWidth:10.3,
+  previousKey:'cr-tianmen-99-v1-wide',recordKey:'cr-tianmen-flight-v2',height:(x,s)=>mountainSurface(x,s)},
  {id:'beijing',title:'北京 · 深夜三环',raceName:'三环竞速',kind:'circuit',
   previousKey:'beijing-third-ring-v1',halfWidth:11.6,gateCount:24,gateWindow:85,
   height:thirdRingHeight,paths:thirdRingPath},
@@ -83,6 +85,7 @@ for(const config of mapConfigs){
 const requestedMap=new URLSearchParams(location.search).get('map')||new URLSearchParams(location.hash.slice(1)).get('map');
 const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
-const recordKey=previousRecordKey+'-wide';
+const recordKey=activeMap.recordKey??(previousRecordKey+'-wide');
+const mountain=activeMap.kind==='climb';
 const beijing=mapId==='beijing';
 const rally=activeMap.kind==='stage',campus=mapId==='pku',muchen=mapId==='muchen';

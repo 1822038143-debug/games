@@ -13,6 +13,7 @@ function drawOverview(){
   $('destinations').parentNode.querySelector('p').textContent=racing()?cityEvents[cityEvent].name+'　·　'+gates.length+' 道检查门':'46.22 公里　·　6 项赛事　·　B 选择出发地';
   return cityMap()
  }
+ if(mountain)return mountainMap();
  if(rally){
  $('destinations').parentElement.querySelector('p').textContent='起跑 420 米后左北右南，穿门选线。';
  return ridgeMap()
@@ -42,7 +43,7 @@ function drawOverview(){
  ctx.restore();ctx.font='bold 22px Arial';ctx.fillStyle='#fff';ctx.fillText('↑ N',36,55)
 }
 function openAtlas(){
- if(campus||beijing)$('destinations').parentNode.querySelector('p').textContent=(L/1000).toFixed(2)+' 公里　·　'+gates.length+' 道检查门　·　'+(best?format(best):'暂无纪录');
+ if(campus||mountain)$('destinations').parentNode.querySelector('p').textContent=((L+(mountain?skyJump.distance:0))/1000).toFixed(2)+' 公里　·　'+gates.length+' 道检查门　·　'+(best?format(best):'暂无纪录');
  if(!atlas.hidden){closeAtlas();return}
  prior=paused;paused=true;silence();clearKeys();$('overlay').hidden=true;
  atlas.hidden=false;postcard.hidden=true;drawOverview()
@@ -51,18 +52,24 @@ function closeAtlas(){
  atlas.hidden=true;activeSite=-1;postcard.hidden=true;$('hud').hidden=false;
  camera.fov=55;paused=prior;$('overlay').hidden=!prior;clearKeys();if(!prior)draw(0)
 }
+const mountainViews=[
+ {name:'通天大道',eye:[-125,790,1100],target:[340,1260,944],fov:56},
+ {name:'云间索道',eye:[561,775,1098],target:[284,1055,825],fov:59},
+ {name:'天门洞',eye:[377,1770,1444],target:[-171,1902,1390],fov:54}
+];
 function tour(i){
- activeSite=(i+landmarks.length)%landmarks.length;
- let spot=landmarks[activeSite],{eye,target}=spot;
+ const sites=mountain?mountainViews:landmarks;
+ activeSite=(i+sites.length)%sites.length;
+ let spot=sites[activeSite],{eye,target}=spot;
  atlas.hidden=true;$('hud').hidden=true;postcard.hidden=false;
- postcard.innerHTML='<div><small>北京大学　/　燕园秋色　0'+(activeSite+1)+'</small><h2>'+spot.name+'</h2></div><section><button id="prevSpot">←</button><button id="nextSpot">→</button><button id="tourMap">返回地图</button><button id="tourExit">退出观景</button></section>';
+ postcard.innerHTML='<div><small>'+(mountain?'天门山　/　俯瞰赛道':'北京大学　/　燕园秋色')+'　0'+(activeSite+1)+'</small><h2>'+spot.name+'</h2></div><section><button id="prevSpot">←</button><button id="nextSpot">→</button><button id="tourMap">返回地图</button><button id="tourExit">退出观景</button></section>';
  $('prevSpot').onclick=()=>tour(activeSite-1);$('nextSpot').onclick=()=>tour(activeSite+1);
  $('tourMap').onclick=()=>{activeSite=-1;postcard.hidden=true;atlas.hidden=false};$('tourExit').onclick=closeAtlas;
- camera.position.set(eye[0],[6.5,4.8,3.9,4,2.5][activeSite],-eye[1]);
- camera.lookAt(target[0],target[2],-target[1]);camera.fov=[28,32,39,43,32][activeSite];camera.updateProjectionMatrix();
+ camera.position.set(eye[0],eye[2]??[6.5,4.8,3.9,4,2.5][activeSite],-eye[1]);
+ camera.lookAt(target[0],target[2],-target[1]);camera.fov=spot.fov??[28,32,39,43,32][activeSite];camera.updateProjectionMatrix();
  camera.updateMatrixWorld();sky.position.copy(camera.position);
  let hide=[player.root,gate,...rivals.map(r=>r.model.root)],state=hide.map(o=>o.visible);
- hide.forEach(o=>o.visible=false);renderLake(true);renderer.render(scene,camera);hide.forEach((o,j)=>o.visible=state[j])
+ hide.forEach(o=>o.visible=false);if(campus)renderLake(true);renderer.render(scene,camera);hide.forEach((o,j)=>o.visible=state[j])
 }
 if(campus)landmarks.forEach((l,i)=>{
  let btn=document.createElement('button');btn.innerHTML='<b>0'+(i+1)+'</b>　'+l.name+'<span>观景　›</span>';btn.onclick=()=>tour(i);
@@ -126,7 +133,8 @@ function ridgeMap(){
 const alternatives=mapConfigs.filter(config=>config!==activeMap);
 alternatives.forEach((config,i)=>{
  const button=document.createElement('button');
- if(i===alternatives.length-1)button.id='otherRoute';
+ if(config.id===(mountain?'coast':'tianmen'))button.id='mountainRoute';
+ else if(i===alternatives.length-1)button.id='otherRoute';
  else if(i===0)button.id='newRoute';
  button.textContent=(config.label||'切换至'+config.title)+'　↗';
  button.dataset.map=config.id;
@@ -138,4 +146,21 @@ if(rally){
  body.querySelector('h2').textContent=raceName;
  body.lastElementChild.textContent=muchen?'无 AI 单人计时，南北线成绩分别保存。':'每线经过两座隧道，长赛段成绩独立保存。';
  $('destinations').innerHTML='<div class="routeCard north">↖　北线　 /　'+stageKm(1)+' km<br><small>'+(muchen?'雪山盘山路 · 中段砂石，注意长下坡。':'砂石短线 · 连续弯多，建议提前刹车。')+'</small></div><div class="routeCard">↘　南线　 /　'+stageKm(0)+' km<br><small>'+(muchen?'林间九连弯 · 穿越九曲岭隧道。':'柏油长线 · 路面抓地好，适合高速过弯。')+'</small></div>'
+}
+
+if(mountain){
+ const body=$('destinations').parentElement;
+ const aerial=document.createElement('button');aerial.textContent='俯瞰赛道　/　3 处观景点　↗';aerial.id='aerial';aerial.onclick=()=>tour(0);
+ $('destinations').after(aerial);
+ body.querySelector('h2').textContent='天门山 · 99 道弯';
+ body.lastElementChild.textContent='通天大道改编赛道。分段试驾会退出当前比赛，按 Enter 从山脚开赛。';
+ for(const [id,title] of [[1,'山脚出发'],[38,'绝壁长廊'],[75,'云间回旋'],[95,'天门洞冲刺'],[99,'跳台直达']]){
+  const btn=document.createElement('button'),d=id===99?main.climb-124:max(0,main.turns[id-1].start-126);
+  btn.innerHTML='<b>'+String(id).padStart(2,'0')+'</b>　'+title+'<span>试驾　›</span>';
+  btn.onclick=()=>{
+   begin(false);p=driver(d);pose(player,p,0);view(0,true);
+   prior=false;closeAtlas()
+  };
+  $('destinations').append(btn)
+ }
 }

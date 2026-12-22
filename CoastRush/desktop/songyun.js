@@ -74,7 +74,9 @@ function songyun(relief,noise,hash){
  });
  strata.colorSpace=THREE.NoColorSpace;
  const mat=basic(0xffffff,{vertexColors:true});
- mat.userData.noCast=true;
+ // The reflected camera sits below the road. Do not let the underside
+ // of the valley floor occlude the trees, guard rails and sky.
+ mat.userData.flat=true;
  mat.customProgramCacheKey=()=>'songyun';
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,shadeUniforms,{environmentTint,meadow:{value:grassMap},scree:{value:strata}});

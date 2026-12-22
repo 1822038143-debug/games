@@ -73,18 +73,27 @@ function format(t){let ms=Math.floor(t*1000);return Math.floor(ms/60000)+':'+Str
 function tell(str,duration=1.45){$('message').textContent=str;notice=duration}
 function begin(race){
  if(rally)stageStart();
- if(beijing)resetTraffic();
+ if(beijing){
+  gates=race?cityEvents[cityEvent].gates:ringGates;resetTraffic();
+  if(race&&cityEvent===4)setCityWeather(3,false);
+  flashAt=7;echoAt=Infinity;
+  best=Number(savedItem(cityEvents[cityEvent].key,0));
+ }
  if(muchen)best=0;
  mode=race?'race':'free';paused=finished=false;
  time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
- p=driver(0,1.8);clearKeys();view(0,true);pose(player,p,0);
+ p=driver(0,1.8);if(beijing&&race)Object.assign(p,sample(0,cityEvents[cityEvent].route,1.8));clearKeys();view(0,true);pose(player,p,0);
  for(let [i,r] of rivals.entries()){
  r.model.root.visible=race;r.d=[0,7,9,16][i];r.v=0;r.done=false;r.push=0;
- r.route=rally?stages[i%2]:main;
+ r.route=rally?stages[i%2]:beijing?cityEvents[cityEvent].route:main;
  r.point=sample(r.d,r.route,r.lane);pose(r.model,r.point,0)
  }
  $('overlay').hidden=true;$('mode').textContent=race?(rally?(muchen?'单人计时':'云岭拉力'):activeMap.raceName):'自由驾驶';
  $('info').textContent=muchen?'沐尘100 · 南北双线':rally?'高原 · 南北双线':activeMap.title+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
+ if(beijing&&race){
+  $('mode').textContent=cityEvents[cityEvent].name;
+  $('info').textContent='北京  /  '+(cityEvents[cityEvent].route.len/1000).toFixed(2)+' KM';
+ }
  $('race').innerHTML='';$('message').textContent='';
  $('edgeHint').hidden=true;$('prompt').hidden=race;$('flash').textContent='';
  placeGate(gates[0]);gate.visible=race||mapId==="coast";clearTrails();
@@ -97,23 +106,34 @@ function menu(){
  paused=true;clearKeys();$('overlay').hidden=false;
  $('title').textContent='已暂停';$('result').textContent=raceName+'个人最佳　'+(best?format(best):'暂无成绩');
  const old=Number(savedItem(previousRecordKey,0));
+ if(beijing)$('result').textContent=cityEvents[cityEvent].name+'　个人最佳　'+(best?format(best):'暂无成绩');
  if(muchen)$('result').textContent=[0,1].map(i=>{
   const t=Number(savedItem(lineKey(i),0));
   return stageName(i)+'最佳　'+(t?format(t):'暂无成绩')
  }).join('　');
  if(old)$('result').innerHTML+='<br>旧版最佳　'+format(old);
- $('resume').textContent='继续驾驶';$('resume').hidden=false;$('start').textContent=(racing()?'重新开始':'开始')+raceName;silence()
+ $('resume').textContent='继续驾驶';$('resume').hidden=false;$('start').textContent=(racing()?'重新开始':'开始')+(beijing?cityEvents[cityEvent].name:raceName);silence()
 }
 function finish(){
  finished=paused=true;clearKeys();silence();
  let rank=1+rivals.filter(r=>r.done).length,record=!best||time+penalty<best;
- if(record){best=time+penalty;saveItem(muchen?lineKey(branch):recordKey,best)}
+ if(record){best=time+penalty;saveItem(muchen?lineKey(branch):beijing?cityEvents[cityEvent].key:recordKey,best)}
  $('title').textContent=muchen?'沐尘100 · '+stageName(branch)+'完赛':'完赛　'+rank+' / '+(rivals.length+1);
  $('result').innerHTML='用时　'+format(time+penalty)+(record?'　新纪录！':'')+'<br>复位罚时　+'+penalty+' 秒　　个人最佳　'+format(best);
- $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent='再赛一圈';if(rally)stageFinish()
+ $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent=beijing&&cityEvent?'重新挑战':'再赛一圈';if(rally)stageFinish()
 }
 function recover(){
  if(countdown>0)return;
+ if(beijing){
+  const q=racing()?cityProgress():cityMatch(p.x,p.s,p.lift||0);
+  const a=racing()?cityEvents[cityEvent].route:avenues[q?.street||0];
+  const low=checkpoint?gates[checkpoint-1].l:0;
+  const l=racing()?clamp(q.p?q.l:low,low,gates[checkpoint].l-17):q?.l||0;
+  const old=p;p={...driver(),...sample(l,a),boost:old.boost};
+  if(!racing()&&cos(p.h-old.h)<0)p.h+=Math.PI;
+  if(racing())penalty+=3;
+  tell(racing()?'已复位　+3 秒':'已回到当前道路');clearTrails();view(0,true);return
+ }
  let d;
  if(racing()){
  let {l, p:roadPt}=nearest(p.x,p.s,true);
@@ -140,7 +160,7 @@ function logic(dt){
  drive(p,input,dt);if(beijing)moveTraffic(dt);p.braking=input.brake||input.slide;
  if(p.drift>.35&&abs(p.side)>2){drift+=abs(p.side)*dt;tell('漂移　'+Math.round(drift)+' m',.75)}else if(p.drift<.1)drift=0;
  if(!racing()){
- if(rally)return;
+ if(rally||beijing)return;
  let near=nearest(p.x,p.s,true);
  if(near.p){
  let idx=gates.findIndex(g=>g.l>near.l+1);
@@ -157,13 +177,18 @@ function logic(dt){
  let dirt=r.route.north&&gravelAt(r.point.x,r.point.s);
  goal=(.99-.053*rivals.indexOf(r))*clamp((dirt?48:57)-turn*31,18,dirt?44:54)
  }
+ if(beijing){
+  if(cityEvent)goal=min(goal,cityPace(r.route,r.d));
+  goal*=sqrt(cityGrip)
+ }
  r.v+=clamp(goal-r.v,-spec.stop*dt,spec.power*.79*dt*r.pace);
- r.d+=r.v*dt;r.point=sample(r.d,r.route,r.lane+.36*sin(r.d*.036)+r.push);r.point.v=r.v;
+ r.d+=r.v*dt;const lateral=r.lane+.36*sin(r.d*.036)+r.push;
+ r.point=sample(r.d,r.route,beijing&&cityEvent?lateral*cityLaneFactor(r.route,r.d):lateral);r.point.v=r.v;
  if(r.d>=r.route.len)r.done=true;
  // Resolve side contact and bumper impacts in the rival's moving frame.
  r.push*=exp(-dt*1.8);
  let dx=p.x-r.point.x,ds=p.s-r.point.s;
- if(abs(dx)<6&&abs(ds)<6){
+ if(abs(dx)<6&&abs(ds)<6&&(!beijing||abs((p.lift||0)-(r.point.lift||0))<2)){
  let c=cos(r.point.h),s=sin(r.point.h),a=dx*c-ds*s,b=dx*s+ds*c;
  let gap=delta(p.h-r.point.h),width=.5*(spec.width+activeSpec.width)+.08+.69*abs(sin(gap)),length=.5*(spec.length+activeSpec.length)-.73*abs(sin(gap));
  if(abs(a)<width&&abs(b)<length){
@@ -185,7 +210,7 @@ function logic(dt){
  raceEdge(p,activeSpec,dt);
  if(rally&&stageChoose(before))return;
  let g=gates[checkpoint];
- if(crosses(before,p,g)){
+ if(crosses(before,p,g)&&(!beijing||abs((p.lift||0)-(g.lift||0))<1.9)){
  if(checkpoint===gates.length-1){finish();return}
  checkpoint++;placeGate(gates[checkpoint]);
  if(rally&&checkpoint===splitGate){placeGate(stageGates[1][splitGate],secondGate);secondGate.visible=true}
@@ -205,11 +230,14 @@ function mapDraw(){
  c.beginPath();for(let i=0;i<arr.length;i+=2){let pt=arr[i];c.lineTo(pt.x,-pt.s)}
  c.lineWidth=w;c.strokeStyle=col;c.stroke()
  }
- for(let a of roads)route(a,'#fafbff98',a===main?13:7);
+ if(beijing){
+  for(let a of avenues)route(a,a.street>=7?'#51dcee':'#a3b9cc',a===main?14:9);
+  if(racing())route(cityEvents[cityEvent].route,'#ffce28',8)
+ }else for(let a of roads)route(a,'#fafbff98',a===main?13:7);
  if(rally){
  for(let i of [0,1])if(branch===-1||branch===i)route(stages[i],trailColors[i],8);
  if(branch===-1)route(stages[0].filter(a=>a.x<420),'#ffe346',8);
- }else route(main,'#ffcf1a',8);if(campus)for(let site of landmarks){disc(site.x,-site.s,7,'#fff');disc(site.x,-site.s,5,'#c83f38')}
+ }else if(!beijing)route(main,'#ffcf1a',8);if(campus)for(let site of landmarks){disc(site.x,-site.s,7,'#fff');disc(site.x,-site.s,5,'#c83f38')}
  let g=gates[checkpoint];
  if(rally&&secondGate.visible){const alt=stageGates[1][splitGate];disc(alt.x,-alt.s,10,trailColors[1])}
  if(gate.visible){disc(g.x,-g.s,11,'white');disc(g.x,-g.s,7,'#f7ae02')}
@@ -238,7 +266,7 @@ function hud(){
  mapDraw();meterDraw();if(campus)showRegion(p);
  const marker=$('marker'),g=gates[checkpoint],d=hypot(g.x-p.x,g.s-p.s);
  let v=pos(g,0,0,6.6).project(camera);
- const near=racing()?nearest(p.x,p.s,true):null;
+ const near=racing()?(beijing?cityProgress():nearest(p.x,p.s,true)):null;
  const along=near?.p?g.l-near.l:d;
  // Distant gates can sit behind a mountain or beside an adjacent hairpin.
  // Suppress the floating target until it is on the current approach.
@@ -318,6 +346,7 @@ function audio(){
  osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm*[1,2.04,.51][i],now,.08))
 }
 function changeWeather(){
+ if(beijing){setCityWeather([2,0,3,1][cityWeather]);return}
  wetUniforms.rainGloss.value=1-wetUniforms.rainGloss.value;wetFirst=true;
  saveItem(beijing?'cr-bj-weather':rally?'cr-rally-weather':'cr-weather',wetUniforms.rainGloss.value);
  $('weather').textContent=wetUniforms.rainGloss.value?'雨后　H':'干燥　H';
@@ -356,8 +385,8 @@ oncontextmenu=e=>e.preventDefault();
 let previous=performance.now(),accum=0;
 function draw(dt){
  pose(player,p,dt);
- if(racing())for(let r of rivals){r.model.root.visible=!r.done&&hypot(r.point.x-p.x,r.point.s-p.s)<290;if(r.model.root.visible)pose(r.model,r.point,dt)}
- effects(dt);view(dt);if(rally||beijing)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ if(racing())for(let r of rivals){r.model.root.visible=!r.done&&(beijing?cityCarVisible(r.point,290):hypot(r.point.x-p.x,r.point.s-p.s)<290);if(r.model.root.visible)pose(r.model,r.point,dt)}
+ effects(dt);view(dt);if(beijing)stormFrame(dt);if(rally||beijing)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);

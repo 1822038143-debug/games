@@ -75,7 +75,7 @@ function sample(d,arr=main,offset=0){
  let i=min(arr.length-2,Math.floor(d/arr.len*(arr.length-1)));
  while(i>0&&arr[i].l>d)i--;while(i<arr.length-2&&arr[i+1].l<d)i++;
  let p=arr[i],q=arr[i+1],t=(d-p.l)/(q.l-p.l),h=p.h+t*delta(q.h-p.h);
- return {x:mix(p.x,q.x,t)+cos(h)*offset,s:mix(p.s,q.s,t)-sin(h)*offset,h,l:d,w:mix(p.w,q.w,t)}
+ return {x:mix(p.x,q.x,t)+cos(h)*offset,s:mix(p.s,q.s,t)-sin(h)*offset,h,l:d,w:mix(p.w,q.w,t),...(beijing&&p.street!=null?roadMeta(p,q,t):{})}
 }
 function nearest(x,s,onlyMain=false){
  let dist=Infinity,point=null,l=0;
@@ -142,9 +142,11 @@ function solid(x,s,r){
 }
 function driver(d=0,offset=0){return {...sample(d,main,offset),v:0,side:0,steer:0,drift:0,boost:1,firing:false,grass:false}}
 function drive(p,input,dt,tune=activeSpec,bench=null){
+ const grip=beijing&&!bench&&typeof cityGrip!=='undefined'?cityGrip:1;
  let near=bench?null:nearest(p.x,p.s),off=bench?bench==="grass":!near.p||near.d>near.p.w+.5;
  const top=tune.limit/3.6;
  if(rally&&!bench&&(p.x<0||p.x>finishX))off=abs(p.s)>asphaltHalf+.5;
+ if(beijing&&!bench)off=false;
  p.grass=off;
  const gravel=p.gravel=!!(rally&&!bench&&!off&&near.p?.gravel);
  const loose=gravel?1/sqrt(tune.dirt):0;
@@ -154,14 +156,14 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  p.firing=input.boost&&p.boost>0&&p.v>3&&input.gas&&!off&&!input.slide;
  p.boost=clamp(p.boost+dt*(p.firing?-.25:input.boost?0:.047+.22*p.drift*abs(p.steer)),0,1);
  let throttle=input.gas-input.brake;
- let acc=throttle*p.v<0?tune.stop:throttle<0?6:tune.power-tune.drag*speed;
+ let acc=throttle*p.v<0?tune.stop*grip:throttle<0?6:tune.power-tune.drag*speed;
  if(gravel&&throttle*p.v<0)acc*=1-.23*loose;
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
  // Gravity opposes a climb and assists the descent. Leave a stopped car parked.
  let gravity=0;
  if((rally||beijing)&&!bench&&abs(p.v)>.15){
  let fx=sin(p.h),fs=cos(p.h);
- gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5,-.2,.2)
+ gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5+(p.rise||0)*cos(p.h-(p.axis||0)),-.2,.2)
  }
  let v=p.v+dt*(throttle*acc-gravity+(p.firing?tune.nitro:0));
  v=Math.sign(v)*max(0,abs(v)-dt*resistance);
@@ -169,8 +171,8 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  p.v=clamp(v,-14,p.firing?top+14:max(top,p.v));
  let turn=(rally?1.16:campus?1.25:1)*(1-.13*loose)*tune.steering*p.steer*clamp(p.v/10,-1,1)*(1.74/(1+speed*.033))*(1+p.drift*.68*tune.slip)*(off?min(1.16,.75+.12*tune.dirt):1);
  p.h+=turn*dt;
- let slip=-turn*p.v*(.085*loose+.095/tune.grip+p.drift*.28*tune.slip+(off?.09/tune.dirt:0));
- p.side=mix(p.side,clamp(slip,-speed*.67,speed*.67),1-exp(-dt*tune.grip*(1-.35*loose)*(10-6*p.drift)));
+ let slip=-turn*p.v*(.085*loose+.095/tune.grip/grip**2+p.drift*.28*tune.slip+(off?.09/tune.dirt:0));
+ p.side=mix(p.side,clamp(slip,-speed*.67,speed*.67),1-exp(-dt*tune.grip*grip*(1-.35*loose)*(10-6*p.drift)));
  p.x+=(sin(p.h)*p.v+cos(p.h)*p.side)*dt;
  p.s+=(cos(p.h)*p.v-sin(p.h)*p.side)*dt;
  if(bench)return;
@@ -185,11 +187,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
   if(d<o.r+1&&d>0)bump(a/d,b/d,o.r+1-d)
  }
  if(beijing){
-  const n=nearest(p.x,p.s,true);
-  if(n.p){
-   const q=sample(n.l),limit=q.w-carClearance(tune,p.h-q.h);
-   if(n.d>limit)bump((q.x-p.x)/n.d,(q.s-p.s)/n.d,n.d-limit)
-  }
+  cityContact(p,tune,bump)
   return
  }
  if(campus){campusCollision(p,bump);return}
@@ -232,6 +230,7 @@ function carClearance(spec,angle){
 }
 // Follow either road up to the choice gate, then constrain the selected branch.
 function raceEdge(car,spec,dt){
+ if(beijing)return;
  const near=nearest(car.x,car.s,!rally||branch>=0);
  car.scrape=max(0,(car.scrape||0)-dt);
  if(!near.p)return;

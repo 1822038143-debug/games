@@ -5,11 +5,14 @@ atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 
 <p>${(L/1000).toFixed(2)} 公里　·　${gates.length} 道检查门　·　${best?format(best):'暂无纪录'}</p></div>
 <div id="destinations"></div>
 <button id="returnDrive">返回驾驶　Esc</button>
-<small>${beijing?'三环主题压缩环线，逆时针行驶。自由驾驶有社会车辆，比赛封路。':campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
+<small>${beijing?'B 打开北京路网，可选赛事、天气与出发地。自由驾驶有双向车流，比赛封路。':campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
 const postcard=document.createElement('aside');postcard.hidden=true;postcard.id='postcard';document.body.append(postcard);
 let prior=false,activeSite=-1;
 function drawOverview(){
- if(beijing)return cityMap();
+ if(beijing){
+  $('destinations').parentNode.querySelector('p').textContent=racing()?cityEvents[cityEvent].name+'　·　'+gates.length+' 道检查门':'46.22 公里　·　6 项赛事　·　B 选择出发地';
+  return cityMap()
+ }
  if(rally){
  $('destinations').parentElement.querySelector('p').textContent='起跑 420 米后左北右南，穿门选线。';
  return ridgeMap()
@@ -69,6 +72,7 @@ $('routes').onclick=$('change').onclick=openAtlas;
 
 $('returnDrive').onclick=closeAtlas;
 addEventListener('keydown',e=>{
+ if(beijing&&document.getElementById('cityPanel')?.hidden===false)return;
  if(document.getElementById('garage')?.hidden===false)return;
  if(e.code==='Tab'||!atlas.hidden||activeSite>=0){
  e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;

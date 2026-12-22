@@ -40,13 +40,14 @@ function checkGround(){
  const failures=[];
  function inspect(q,id){
   for(const offset of [-q.w+.2,0,q.w-.2]){
-   const {x,z}=pos(q,offset);
+   const {x,z,y:expected}=pos(q,offset);
    let terrain=-Infinity,road=-Infinity;
    for(const {a,b,c,area,bed} of bins.get(cell(x)*4096+cell(z))||[]){
     const u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/area;
     const v=((z-a.z)*(b.x-a.x)-(x-a.x)*(b.z-a.z))/area;
     if(u<-.00001||v<-.00001||u+v>1.00001)continue;
     const y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
+    if(beijing&&abs(y-expected)>1.4)continue;
     if(bed)terrain=max(terrain,y);else road=max(road,y)
    }
    const gap=road-terrain;
@@ -56,7 +57,7 @@ function checkGround(){
    samples++
   }
  }
- roads.forEach((road,id)=>{
+ (beijing?avenues:roads).forEach((road,id)=>{
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=road[i+1];
    inspect(sample((a.l+b.l)/2,road),id)
@@ -70,12 +71,12 @@ function checkGround(){
 // Test the visible structure triangles against the drivable corridor, including
 // overhead decks and vertical surfaces missed by downward pavement samples.
 function checkClearance(){
- const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:['grade-separations','beijing-skyline','piers-and-streetlights','ring-barriers'];
+ const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:['urban-trees','grade-separations','beijing-skyline','piers-and-streetlights','ring-barriers'];
  const boxes=new Map();
- for(const road of roads)for(let d=0;d<road.len;d+=2){
+ for(const road of (beijing?avenues:roads))for(let d=0;d<road.len;d+=2){
   const q=sample(d,road),keyName=key(q.x,q.s);
   if(!boxes.has(keyName))boxes.set(keyName,[]);
-  boxes.get(keyName).push({q,y:ground(q.x,q.s),c:cos(q.h),s:sin(q.h)})
+  boxes.get(keyName).push({q,y:beijing?deckY(q):ground(q.x,q.s),c:cos(q.h),s:sin(q.h)})
  }
  const zone=new THREE.Box3(new V(-11,.13,-1.04),new V(11,5.5,1.04));
  const tri=new THREE.Triangle(),hits=[];
@@ -95,7 +96,8 @@ function checkClearance(){
      [tri.a,tri.b,tri.c][k].set(dx*c-ds*s,v.y-y,dx*s+ds*c)
     }
     tested++;
-    if(zone.intersectsTriangle(tri)&&hits.length<5)hits.push({name,d:q.l})
+    if(beijing){zone.max.x=q.w-.64;zone.min.x=-zone.max.x}
+    if(zone.intersectsTriangle(tri)&&hits.length<80&&!hits.some(b=>b.name===name&&b.id===q.street&&abs(b.d-q.l)<22))hits.push({name,id:q.street,d:Math.round(q.l),x:Math.round(q.x),s:Math.round(q.s)})
    }
   }
  });
@@ -192,7 +194,7 @@ function driveRace(side){
       }
       begin(true);draw(0);
       const hidden=traffic.every(a=>!a.root.visible);
-      begin(false);return hidden&&traffic.length===36
+      begin(false);return hidden&&traffic.length===96
      }));
      await page.keyboard.press('n')
     }
@@ -213,6 +215,7 @@ function driveRace(side){
     await page.keyboard.press('h');
     assert.notEqual(await page.evaluate(()=>wetUniforms.rainGloss.value),wet);
     await page.keyboard.press('h');
+    if(map==='beijing')await page.evaluate(()=>setCityWeather(0));
     for(const season of ['秋','冬','春','夏']){
      await page.locator('#environment').click();
      assert.equal(await page.locator('#environment').textContent(),season+'季 · 昼')

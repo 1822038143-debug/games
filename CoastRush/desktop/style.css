@@ -56,3 +56,21 @@
 
 
 #edgeHint{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:#221507cf;border-left:4px solid #ff9d2c;color:#ffce78;font-size:16px;padding:7px 15px;letter-spacing:2px}
+
+#cityButton{width:auto;border-radius:24px;padding:0 15px;background:#123349;color:#b9f6ff;border:1px solid #6fabbc}
+#cityPanel{position:fixed;inset:0;z-index:16;display:grid;place-items:center;overflow:auto;background:#07111fdb;backdrop-filter:blur(10px)}
+#cityPanel[hidden]{display:none}
+.cityShell{width:min(1120px,95vw);display:grid;grid-template-columns:39% 61%;background:#0d2034;color:#fff;align-items:center;border-top:4px solid #ffcf30}
+.cityShell article{padding:22px 28px}.cityTag{color:#55e3f7;font:italic 900 13px Arial;letter-spacing:2px}
+.cityShell h2{font-size:30px;margin:5px 0 12px}.cityShell h3{font-size:14px;margin:14px 0 8px;color:#b2cee8}
+#cityPreview{width:100%;height:auto}
+.cityChoices,#eventList button{display:flex;align-items:center;justify-content:space-between}
+.cityChoices label{font-size:14px;color:#aec6da}
+.cityChoices select,.cityShell button{border:none;color:#e3f2ff;background:#19334c;border-radius:4px;cursor:pointer;padding:8px 11px;font:600 14px 'Microsoft YaHei',sans-serif}
+#eventList{display:grid;gap:4px}#eventList button{padding:8px 14px}
+#eventList span{font-family:Arial;font-weight:500;font-size:13px}
+#eventList .chosen,.cityShell button:hover{background:#28506b;color:#61ecff;box-shadow:inset 3px 0 #57dffa}
+#courseInfo{color:#9cb9cd;font-size:13px;margin:9px 0}#goCity,#backCity{width:100%;padding:11px}
+#goCity{background:#ffd036;color:#142136;font-weight:900}#backCity{background:transparent;color:#adc8dc;margin-top:8px}
+#citySpots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#citySpots button{padding:8px 1px;font-size:13px}
+@media(max-height:720px){.cityShell{width:min(940px,97vw)}.cityShell article{padding:12px 18px}.cityShell h2{font-size:24px}.cityShell h3{margin:9px 0 5px}#eventList button{padding:5px 12px}}

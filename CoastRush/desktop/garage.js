@@ -109,6 +109,7 @@ $('garagePause').onclick=$('garageKey').onclick=openGarage;
 $('leave').onclick=()=>exitGarage(false);$('applyCar').onclick=()=>exitGarage(true);
 window.addEventListener('resize',renderStudio);
 window.addEventListener('keydown',e=>{
+ if(beijing&&document.getElementById('cityPanel')?.hidden===false)return;
  if(garage.hidden){
  if(e.code!=='KeyG')return;
  e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openGarage();return

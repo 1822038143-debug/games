@@ -42,7 +42,7 @@ sky.renderOrder=mapId==='rally'?100:-100;
 const P=(x,y,s)=>new V(x,y,-s);
 const pos=(p,z=0,d=0,y=0)=>{
  let x=p.x+cos(p.h)*z+sin(p.h)*d,s=p.s-sin(p.h)*z+cos(p.h)*d;
- return P(x,ground(x,s)+y,s)
+ return P(x,(beijing?deckY(p,x,s):ground(x,s))+y,s)
 };
 // Keep the skyline. Reject distant tiles of small static details in the
 // main view, the road mirror and all six reflection faces together.

@@ -19,7 +19,7 @@ function applyEnvironment(){
  lastProbe.setScalar(1e6);wetFirst=true;
  document.getElementById('environment').textContent=season.name+'季 · '+(nightMode?'夜':'昼')
 }
-function toggleDayNight(){nightMode=!nightMode;applyEnvironment();tell(nightMode?'夜间驾驶':'日间驾驶')}
+function toggleDayNight(){if(beijing){setCityWeather(nightMode?0:1);return}nightMode=!nightMode;applyEnvironment();tell(nightMode?'夜间驾驶':'日间驾驶')}
 document.getElementById('environment').onclick=e=>{
  if(e.shiftKey)return toggleDayNight();
  seasonIndex=(seasonIndex+1)%seasons.length;

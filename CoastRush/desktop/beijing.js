@@ -7,14 +7,15 @@ const districts=[
  [6400,'苏州桥','SUZHOU'],[7540,'西三环下穿','WEST PASSAGE'],[8910,'公主坟','GONGZHUFEN'],
  [10040,'六里桥','LIULI'],[11340,'南三环高架','SOUTH VIADUCT'],[13260,'分钟寺桥','FENZHONGSI'],[14450,'双井桥','SHUANGJING']
 ];
+const cityBridgeSites=[];
 const inCut=d=>d>7830&&d<8240;
 function citySurface(material){
  const original=material.onBeforeCompile;
  material.customProgramCacheKey=()=>'beijing-road';
  material.onBeforeCompile=sh=>{
   original(sh);
-  Object.assign(sh.uniforms,{cityLight,cityHead});
-  sh.fragmentShader='uniform float cityLight;uniform vec4 cityHead;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+  Object.assign(sh.uniforms,{cityLight,cityHead,stormWet,rainTime});
+  sh.fragmentShader='uniform float cityLight,stormWet,rainTime;uniform vec4 cityHead;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
    float station=vMapUv.y*14.;
    float side=abs(vMapUv.x-.5)*2.;
    float lit=pow(.5+.5*cos(station*${(TAU*Math.round(L/36)/L).toFixed(9)}),3.)*(.22+.78*side);
@@ -27,6 +28,14 @@ function citySurface(material){
    float puddle=smoothstep(.06,.17,texture2D(map,wp.zx*.094).g);
    stain*=.36+.64*puddle;
    vec3 asphaltNight=asphaltCol*(vec3(.055,.087,.16)+lit*vec3(.61,.37,.18)+head*vec3(.72,.89,1.14));
+   vec2 rainCell=wp.xz*2.4;
+   vec2 jitter=fract(sin(vec2(dot(floor(rainCell),vec2(7.69,231.44)),dot(floor(rainCell),vec2(64.32,16.03))))*13743.)-.5;
+   float phase=fract(rainTime*1.7+fract(sin(dot(floor(rainCell),vec2(19.1,72.1)))*13743.));
+   float wave=(1.-smoothstep(.006,.037,abs(length(fract(rainCell)-.5-jitter*.49)-phase*.235)))*(1.-phase);
+   float drop=stormWet*wave*(1.-smoothstep(6.,22.,length(r)));
+   nor.xy+=drop*(fract(rainCell)-.5)*2.;
+   stain=min(1.,stain+.26*stormWet);
+   asphaltNight+=vec3(.044,.083,.119)*drop;
    vec3 reflected=wetSurface(asphaltNight,wp,nor,eye,.29+.69*stain+.12*tire);
    vec3 lightPools=vec3(.45,.21,.07)*lit*(.045+.23*stain)*rainGloss;
    outgoingLight=mix(outgoingLight,reflected+lightPools+head*vec3(.009,.014,.026),max(cityLight,cut));
@@ -72,6 +81,7 @@ function buildBeijing(){
   if(i%4===0)for(const z of [-8,-4,0,4,8])band(lines,z-.078,z+.078,.092,0xc8d7ef);
   const tunnel=inCut(a.l);
   for(const j of [-1,1]){
+   if(streetOpening(a,j))continue;
    band(lines,j*11,j*11.17,.098,j===-1?0xffb441:0xf3faff);
    const f=pos(a,j*w),g=pos(b,j*w),height=ground(a.x,a.s);
    const wallTop=tunnel?7.5:max(1.04,1.6-height),endTop=tunnel?7.5:max(1.04,1.6-g.y);
@@ -97,7 +107,7 @@ function buildBeijing(){
    }
    if(!inCut(a.l-3)||!inCut(b.l))trim(concrete,pos(a,-12),pos(a,12),7.36,9.4,0x495167)
   }
-  if(ground(a.x,a.s)>5&&i%12===0)block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
+  if(ground(a.x,a.s)>5&&i%12===0&&!nearJunction(a,32))block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
  }
  // Vertical city facades. Different window rhythms share a single atlas.
  const glass=texture(1024,1024,(c,w,h)=>{
@@ -145,9 +155,9 @@ function buildBeijing(){
   if(h>85)rod(low[0],up(low[0],1.5),.65,0xff353e,.5,4,light)
  }
  // Guomao towers, a waisted crown and the cantilevered TV headquarters.
- tower(2334,79,84,82,243,0xb4c7d8,0xffd293,true);
- tower(2020,-230,65,64,171,0xb4d6ff,0x4ae5ff);
- tower(1990,-95,50,62,118,0xffc3b0,0xff9953);
+ tower(2400,-54,84,82,243,0xb4c7d8,0xffd293,true);
+ tower(2070,-145,64,62,171,0xb4d6ff,0x4ae5ff);
+ tower(1945,48,50,62,118,0xffc3b0,0xff9953);
  tower(2020,12,76,78,192,0xd1deff,0x79dcff);
  function girder(a,b,d){
   const dx=b.x-a.x,dy=b.y-a.y,r=hypot(dx,dy),v=new V(-dy/r*d/2,dx/r*d/2,0);
@@ -166,12 +176,12 @@ function buildBeijing(){
    rod(l,o,.78,0xa8edff,.78,4,light)
   }
  }
- const tv=P(2095,48,31);
+ const tv=P(2332,48,157);
  const tvp=(x,y)=>P(tv.x+x,y,-tv.z);
  girder(tvp(-57,-8),tvp(-37,147),36);girder(tvp(59,-8),tvp(37,124),36);
  girder(tvp(-43,134),tvp(54,106),32);
  // Olympic bowl with a warm inner auditorium and a woven outer frame.
- function bowl(t,y,r=1){return P(80+135*cos(t)*r,2+y*(40+10*cos(2*t)),2045+92*sin(t)*r)}
+ function bowl(t,y,r=1){return P(207+135*cos(t)*r,2+y*(40+10*cos(2*t)),2210+92*sin(t)*r)}
  for(let i=0;i<116;i++){
   const t=i*TAU/116,u=(i+1)*TAU/116;
   light.quad(bowl(t,0,.71),bowl(u,0,.71),bowl(u,.89,.82),bowl(t,.89,.82),color(i%3?0xd63425:0xb92b26));
@@ -186,13 +196,13 @@ function buildBeijing(){
   trim(light,bowl(t,0,.88),bowl(u,0,.88),1.8,2.2,0xffb94f);
   for(let k of [.41,.86,1])rod(bowl(t,k,.87+.13*k),bowl(u,k,.87+.13*k),.68,0xf0d4b4,.68,4)
  }
- const bridges=[840,2330,5060,6600,9990,12560,14220];
+ const bridges=[840,2330,5310,6600,9990,12560,14220];
  const vacant=(x,s)=>x>1860&&s> -675&&s<310||abs(x-80)<315&&s>1820;
  for(let d=0;d<L;d+=64){
   const q=sample(d);
   for(const j of [-1,1])for(const radius of [88,226,450,760]){
    const z=j*radius*rand(.85,1.13),a=sample(d+rand(-16,16),main,z);
-   if(vacant(a.x,a.s)||main.some(p=>abs(p.x-a.x)<48&&abs(p.s-a.s)<48))continue;
+   if(vacant(a.x,a.s)||cityReserved(a.x,a.s,46))continue;
    if(radius<250&&bridges.some(l=>abs(l-d)<206))continue;
    if(abs(d-4310)<380&&j===1)continue;
    if(radius>300&&rnd()<.46)continue;
@@ -210,7 +220,7 @@ function buildBeijing(){
  }
  for(let d=0;d<L;d+=32){
   const q=sample(d);
-  if(d>7440&&d<8550||bridges.some(m=>abs(d-m)<70))continue;
+  if(d>7440&&d<8550||bridges.some(m=>abs(d-m)<70)||nearJunction(q,96))continue;
   for(const j of [-1,1]){
    const local=(x,z,y)=>curb(q,x*j,z,y);
    const low=d>3850&&d<4600&&j===1;
@@ -238,6 +248,8 @@ function buildBeijing(){
   function at(u,z,h){
    return P(q.x+cos(q.h)*u+sin(q.h)*z,base+h,q.s-sin(q.h)*u+cos(q.h)*z)
   }
+  if(nearJunction(q,235))return;
+  cityBridgeSites.push(l);
   for(let tier=0;tier<2;tier++){
    const points=[];
    for(let i=0;i<=60;i++){
@@ -265,6 +277,7 @@ function buildBeijing(){
  bridges.forEach(overpass);
  function signs(d,title,en,index){
   const q=sample(d);
+  if(nearJunction(q,36))return;
   const board=texture(1024,192,(c,w,h)=>{
    c.fillStyle='#005c68';c.fillRect(0,0,w,h);c.strokeStyle='#ccf7ee';c.lineWidth=5;c.strokeRect(5,5,w-10,h-10);
    c.fillStyle='#f6fff9';c.textAlign='center';c.font='bold 78px Microsoft YaHei';c.fillText(title,526,91,548);
@@ -279,6 +292,7 @@ function buildBeijing(){
   o.position.copy(pos(q,0,-.44,8.5));o.rotation.y=-q.h;
  }
  districts.forEach(([l,title,en],i)=>signs((l+L-245)%L,title,en,i));
+ buildStreets({walls,light,concrete,windows,trim,lamp,tower,facade,glow});
  // Base of the city below the open cut, never at bridge height.
  const floor=mesh(new THREE.PlaneGeometry(8000,8000),basic(0x141b28));
  floor.rotation.x=-Math.PI/2;floor.position.y=-12;floor.material.userData.flat=true;
@@ -309,26 +323,6 @@ function buildBeijing(){
  finish(light,basic(0xffffff,{vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'city-lights');
  finish(beams,basic(0xffffff,{map:halo,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),'halos',670)
 }
-function cityMap(){
- const c=$('overview').getContext('2d'),x=u=>450+u*.148,y=s=>446-s*.148;
- c.fillStyle='#0b192d';c.fillRect(0,0,900,900);
- c.strokeStyle='#1a2c42';c.lineWidth=2;
- for(let i=0;i<900;i+=36){c.beginPath();c.moveTo(i,0);c.lineTo(i,900);c.moveTo(0,i);c.lineTo(900,i);c.stroke()}
- c.lineJoin='round';c.beginPath();for(let q of main)c.lineTo(x(q.x),y(q.s));
- c.strokeStyle='#305071';c.lineWidth=24;c.stroke();c.lineWidth=8;c.strokeStyle='#49e1e8';c.stroke();
- function label(txt,u,v,size,co){c.font='bold '+size+'px Microsoft YaHei';c.textAlign='center';c.fillStyle=co;c.fillText(txt,u,v)}
- function dot(u,v,r,co){c.fillStyle=co;c.beginPath();c.arc(u,v,r,0,TAU);c.fill()}
- for(const g of gates)dot(x(g.x),y(g.s),5,'#fff');
- for(let [d,title] of districts){
-  const a=sample(d),b=sample(d,main,-477);
-  label(title,x(b.x),y(b.s)+7,20,'#c7eaff')
- }
- label('北 京    /    深 夜 三 环',450,415,38,'#fff');
- label('逆时针   ·   '+(L/1000).toFixed(2)+' km   ·   '+gates.length+' 道检查门',450,474,22,'#ffce40');
- label('←',453,124,42,'#fff');label('↑ N',821,75,24,'#fff');
- dot(x(p.x),y(p.s),16,'#08172b');dot(x(p.x),y(p.s),11,'#ffce45')
-}
-
 // Same-lane commuters share a cruising speed. Slow down behind a stopped player.
 function commuter(i){
  const car=new THREE.Group(),suv=i%3===2;
@@ -354,54 +348,102 @@ function commuter(i){
  car.rotation.order='YXZ';scene.add(car);
  return car
 }
+const commuterPool=[];
 function resetTraffic(){
- for(let i=0;i<36;i++){
-  const a=traffic[i]??={root:commuter(i)};
-  a.l=[44,102][i]??i*L/36;
-  a.lane=[2,-6,6,-2][i%4];a.v=a.cruise=[19,26,16,23][i%4];
-  a.q=sample(a.l,main,a.lane);a.root.visible=false
+ traffic.length=0;
+ const count=[18,36,60][cityDensity],cityCount=[24,60,105][cityDensity];
+ for(let i=0;i<count+cityCount;i++){
+  const a=commuterPool[i]??={root:commuter(i)};
+  traffic.push(a);
+  a.road=i<count?(i%2?reverseRing:main):cityLinks[(i-count)%cityLinks.length];
+  if(i<count){
+   a.l=[44,102][i]??i*L/count;
+   a.lane=[2,6,6,2][i%4];a.v=a.cruise=[19,26,16,23][i%4]
+  }else{
+   const k=i-count;
+   const slot=k%cityLinks.length,n=Math.ceil((cityCount-slot)/cityLinks.length);
+   a.l=((Math.floor(k/cityLinks.length)+(.31+slot*.618)%1)*a.road.len/n)%a.road.len;
+   a.lane=2.65;a.v=a.cruise=13+i%6
+  }
+  a.q=sample(a.l,a.road,a.lane);a.root.visible=false
  }
- for(const a of traffic)a.peers=traffic.filter(b=>b!==a&&b.lane===a.lane)
+ for(const a of commuterPool.slice(traffic.length))a.root.visible=false
 }
 function moveTraffic(dt){
  if(racing())return;
- const n=nearest(p.x,p.s,true),q=sample(n.l);
- const offset=(p.x-q.x)*cos(q.h)-(p.s-q.s)*sin(q.h);
+ // One longitudinal queue per lane, plus a local spatial grid for merges.
+ const grid=new Map();
  for(const a of traffic){
-  const gap=(n.l-a.l+L)%L;
-  let goal=a.cruise;
-  if(abs(offset-a.lane)<2.1&&gap<64)goal=min(goal,max(0,(gap-6)*.8));
-  for(const b of a.peers){
-   const lead=(b.l-a.l+L)%L;
-   if(lead<60)goal=min(goal,max(0,(lead-6)*.8))
+  const k=urbanCell(a.q.x,a.q.s);
+  if(!grid.has(k))grid.set(k,[]);
+  grid.get(k).push(a)
+ }
+ for(const a of traffic){
+  const c=cos(a.q.h),s=sin(a.q.h);
+  let goal=min(a.cruise,cityPace(a.road,a.l))*(cityWeather===3?.68:1);
+  const follow=(b,v)=>{
+   if(abs((a.q.lift||0)-(b.lift||0))>2)return;
+   const dx=b.x-a.q.x,ds=b.s-a.q.s,gap=dx*s+ds*c;
+   if(gap<=0||gap>48||abs(dx*c-ds*s)>2.16)return;
+   goal=min(goal,max(0,(gap-6)*.66+min(v,max(0,gap-8))))
+  };
+  follow(p,max(0,p.v*cos(p.h-a.q.h)));
+  for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+   const cell=grid.get(urbanCell(a.q.x+48*u,a.q.s+48*v));
+   if(cell)for(const b of cell)if(b!==a&&cos(b.q.h-a.q.h)>.1)follow(b.q,b.v)
+  }
+  if(a.road!==main&&a.road!==reverseRing)for(const j of junctions)if(j.signal){
+   const x=j.x-a.q.x,z=j.s-a.q.s,d=x*s+z*c;
+   if(d>17&&d<82&&abs(x*c-z*s)<12&&!signalGreen(j,abs(c)>.71))
+    goal=min(goal,max(0,(d-22)*.62))
   }
   a.v+=clamp(goal-a.v,-12*dt,3*dt);
-  a.l=(a.l+a.v*dt)%L;a.q=sample(a.l,main,a.lane);
+  a.l=(a.l+a.v*dt)%a.road.len;a.q=sample(a.l,a.road,a.lane);
   const dx=p.x-a.q.x,ds=p.s-a.q.s;
-  if(abs(dx)>6||abs(ds)>6)continue;
+  if(abs(dx)>6||abs(ds)>6||abs((a.q.lift||0)-(p.lift||0))>2)continue;
   const x=dx*cos(a.q.h)-ds*sin(a.q.h),z=dx*sin(a.q.h)+ds*cos(a.q.h);
   if(abs(x)>=1.97||abs(z)>=4.66)continue;
   if(1.97-abs(x)<4.66-abs(z)){
    const push=Math.sign(x||1)*(1.98-abs(x));
    p.x+=push*cos(a.q.h);p.s-=push*sin(a.q.h);p.side*=.6;p.v*=.96
+  }else if(z>=0){
+   a.v=0;a.l=(a.l-(4.67-z)+a.road.len)%a.road.len;a.q=sample(a.l,a.road,a.lane)
   }else{
-   if(z>=0){
-    a.v=0;a.l=(a.l-(4.67-z)+L)%L;a.q=sample(a.l,main,a.lane);continue
-   }
    const push=-4.67-z;
-   p.x+=push*sin(a.q.h);p.s+=push*cos(a.q.h);
-   p.v=min(p.v,a.v*.95)
+   p.x+=push*sin(a.q.h);p.s+=push*cos(a.q.h);p.v=min(p.v,a.v*.95)
   }
  }
 }
+// Keep following vehicles from covering the player in the two chase cameras.
+// Physics and traffic queues are unchanged when a car is between the camera and player.
+function cityCarVisible(q,range){
+ const x=q.x-p.x,s=q.s-p.s;
+ if(hypot(x,s)>range)return false;
+ if(camMode>=2||abs((p.lift||0)-(q.lift||0))>3)return true;
+ const h=camHeading+glance,back=-x*sin(h)-s*cos(h);
+ return back<1.8||back>(camMode===1?14:11)||abs(x*cos(h)-s*sin(h))>2.1
+}
 function cityFrame(){
  cityHead.value.set(p.x,-p.s,sin(p.h),-cos(p.h));
- const d=(nearest(p.x,p.s,true).l+190)%L;
- let name=districts[0][1];
- for(const [at,title] of districts)if(d>=at)name=title;
+ const q=cityMatch(p.x,p.s,p.lift||0),id=q?.street||0;
+ let name=avenues[id].title;
+ if(!id){
+  const d=((q?.l||0)+190)%L;
+  for(const [at,title] of districts)if(d>=at)name=title
+ }
+ if(id===6&&p.s>1880)name='奥林匹克公园';
+ if(id===1&&abs(p.x)<330)name='天安门 · 长安街';
+ if(id===7&&p.lift>1)name+='  +'+Math.round(p.lift)+' m';
+ if(racing()&&cityEvent){
+  const route=cityEvents[cityEvent].route,near=cityProgress();
+  const cue=route.turns.find(t=>t.l>near.l-12&&t.l<near.l+325);
+  if(!near.p||near.d>21)name+='　偏离路线 · R 复位';
+  else if(cue)name+='　'+(cue.side==='右转'?'↱':'↰')+' '+cue.side+' '+Math.max(0,Math.round(cue.l-near.l))+' m　'+cue.name
+ }
  $('region').textContent='◆  '+name;
+ for(const {j,north,face} of citySignals)face.material.color.setHex(racing()||signalGreen(j,north)?0x38ff99:0xff3923);
  for(const {root,q} of traffic){
-  root.visible=!racing()&&hypot(q.x-p.x,q.s-p.s)<465;
+  root.visible=!racing()&&cityCarVisible(q,330);
   if(!root.visible)continue;
   root.position.copy(pos(q,0,0,.08));root.rotation.y=-q.h;
   root.rotation.x=atan2(pos(q,0,2).y-pos(q,0,-2).y,4)

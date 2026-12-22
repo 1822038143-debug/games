@@ -97,7 +97,8 @@ function updatePavement(){
  if(!beijing&&!wetFirst&&!racing()&&abs(p.v)<.015&&!glance&&!input.lookLeft&&!input.lookRight&&roadMirror.userData.h===camera.matrixWorld.elements.join(','))return;
  wetFirst=!panorama.image;roadMirror.userData.h=camera.matrixWorld.elements.join(',');
  const center=pos(p,0,0,.062);
- let normal=new V(ground(p.x-1,p.s)-ground(p.x+1,p.s),2,ground(p.x,p.s+1)-ground(p.x,p.s-1)).normalize();
+ const y=(dx,ds)=>beijing?deckY(p,p.x+dx,p.s+ds):ground(p.x+dx,p.s+ds);
+ let normal=new V(y(-1,0)-y(1,0),2,y(0,1)-y(0,-1)).normalize();
  let forward=camera.getWorldDirection(new V()).reflect(normal);
  roadMirror.position.copy(camera.position).addScaledVector(normal,-2*normal.dot(camera.position.clone().sub(center)));
  roadMirror.up.set(0,1,0).reflect(normal);

@@ -67,10 +67,12 @@ function checkGround(){
 }
 // Steer and brake through the normal fixed-step simulation, including AI and collisions.
 function driveRace(side){
- begin(true);
- const road=rally?stages[side]:main;
- let distance=0,maxError=0,stuck=0,top=0;
- const length=road.len;
+ const preview=side==="preview";
+ if(!preview)begin(true);
+ const road=preview?main:rally?stages[side]:main;
+ let distance=preview?9000:0,maxError=0,stuck=0,top=0;
+ const length=preview?9600:road.len;
+ let nextFrame=distance;
  for(let i=0;i<step**-1*800&&!finished;i++){
   const aim=d=>sample(d,road);
   const speed=Math.abs(p.v);
@@ -97,11 +99,15 @@ function driveRace(side){
   maxError=max(maxError,best);top=max(top,p.v*3.6);
   if(next===distance)stuck++;else stuck=0;
   distance=next;
+  if(preview&&distance>=nextFrame){
+   view(0,true);draw(0);nextFrame+=25;
+   if(distance>=length)break
+  }
   if(stuck>5/step||best>24)break;
  }
  draw(0);
  return {side,branch,finished,length,distance,maxError,top,checkpoint,gates:gates.length,time,penalty,rivals:rivals.length,
-  record:Number(savedItem(rally?lineKey(side):recordKey,0)),title:$('title').textContent}
+  record:preview?0:Number(savedItem(rally?lineKey(side):recordKey,0)),title:$('title').textContent}
 }
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
@@ -194,6 +200,19 @@ function driveRace(side){
       await page.waitForURL('**?map='+target);
       await page.waitForFunction(id=>typeof atlas!=='undefined'&&mapId===id&&!document.getElementById('loading'),target)
      }
+    }
+    if(map==='rally'){
+     const url=new URL(page.url());
+     url.searchParams.set('preview','songyun');
+     await page.goto(url.href);
+     await page.waitForFunction(()=>typeof atlas!=='undefined'&&!document.getElementById('loading'));
+     assert.ok(await page.evaluate(()=>!racing()&&branch===0&&abs(nearest(p.x,p.s).l-9000)<1));
+     const run=await page.evaluate(driveRace,'preview');
+     console.log('songyun free drive',run.distance,run.maxError);
+     assert.ok(run.distance===9600&&run.maxError<8&&!run.finished);
+     await shot('preview-exit');
+     await page.keyboard.press('Enter');
+     assert.ok(await page.evaluate(()=>racing()&&branch===-1&&checkpoint===0&&abs(p.x)<1))
     }
     assert.deepEqual(errors,[]);
    }catch(e){failed=true;console.error(map,e)}

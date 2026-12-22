@@ -31,18 +31,30 @@ const reflectionCode=`
  }`;
 const sky=mesh(new THREE.SphereGeometry(2300,40,26),new THREE.ShaderMaterial({
  side:THREE.BackSide,depthWrite:false,uniforms:{panorama:{value:panorama},environmentTint},
- vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);'+(mapId==='rally'?'gl_Position.z=gl_Position.w;':'')+'}',
  fragmentShader:'uniform vec3 environmentTint;'+reflectionCode+`varying vec3 v;
  void main(){gl_FragColor=vec4(skyColor(normalize(v))*environmentTint,1.);
  #include <colorspace_fragment>
  }`
 }));
-sky.renderOrder=-100;
+// Draw the sky after solid geometry. Depth testing skips hidden sky pixels.
+sky.renderOrder=mapId==='rally'?100:-100;
 const P=(x,y,s)=>new V(x,y,-s);
 const pos=(p,z=0,d=0,y=0)=>{
  let x=p.x+cos(p.h)*z+sin(p.h)*d,s=p.s-sin(p.h)*z+cos(p.h)*d;
  return P(x,ground(x,s)+y,s)
 };
+// Keep the skyline. Reject distant tiles of small static details in the
+// main view, the road mirror and all six reflection faces together.
+const detailTiles=[];
+function limitDetail(tile,range){
+ tile.geometry.computeBoundingSphere();
+ const {center,radius}=tile.geometry.boundingSphere;
+ detailTiles.push({tile,center,limit:(range+radius)**2})
+}
+function updateDetail(center){
+ for(const item of detailTiles)item.tile.visible=item.center.distanceToSquared(center)<item.limit
+}
 class Batch{
  constructor(){this.xyz=[];this.rgb=[];this.uv=[]}
  tri(a,b,c,col,uv){
@@ -78,7 +90,14 @@ if(this.xyz.length>45000){
    }
    geo.setAttribute(key,new THREE.BufferAttribute(dst,size))
   }
-  mesh(geo,mat,group)
+  const tile=mesh(geo,mat,group);
+  if(mapId==="rally"){
+   tile.matrixAutoUpdate=false;
+   if(this===wild)limitDetail(tile,340);
+   else if(this===env||this===lines)limitDetail(tile,1030);
+   else if(mat.alphaTest)limitDetail(tile,1550);
+   else if(mat.userData.flat)limitDetail(tile,2650)
+  }
  }
  this.xyz=[];this.rgb=[];this.uv=[];return group
 }

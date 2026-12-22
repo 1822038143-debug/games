@@ -355,7 +355,7 @@ let previous=performance.now(),accum=0;
 function draw(dt){
  pose(player,p,dt);
  if(racing())for(let r of rivals){r.model.root.visible=!r.done&&hypot(r.point.x-p.x,r.point.s-p.s)<290;if(r.model.root.visible)pose(r.model,r.point,dt)}
- effects(dt);view(dt);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ effects(dt);view(dt);if(mapId==="rally")updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);
@@ -366,7 +366,13 @@ function frame(now){
  draw(dt)
 }
 const edgeHint=document.createElement('div');edgeHint.id='edgeHint';edgeHint.hidden=true;edgeHint.textContent='擦边减速';$('hud').append(edgeHint);
-if(rally)setupRally();if(campus)$("go").childNodes[1].textContent=" 开始燕园赛 ";begin(false);draw(0);$("loading").remove();requestAnimationFrame(frame);
+if(rally)setupRally();if(campus)$("go").childNodes[1].textContent=" 开始燕园赛 ";begin(false);
+// Only reposition the initial free drive. Enter and race restarts still use the grid.
+if(mapId==='rally'&&new URLSearchParams(location.search).get('preview')==='songyun'){
+ setBranch(0);p=driver(9000);view(0,true);
+ tell('松云垭口 · 南线 9.00 km',2)
+}
+draw(0);$("loading").remove();requestAnimationFrame(frame);
 
 
 

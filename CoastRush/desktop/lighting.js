@@ -27,7 +27,7 @@ const lastProbe=new V(1e6,0,0),lastShade=lastProbe.clone();
 function initLightField(){
  const depth=new Map();
  scene.traverse(o=>{
-  if(!o.isMesh||o===sky||o.material.transparent||o.material.isShaderMaterial||o.material.userData.flat||o.material.map===asphalt)return;
+  if(!o.isMesh||o===sky||o.material.transparent||o.material.isShaderMaterial||o.material.userData.flat||o.material.userData.noCast||o.material.map===asphalt)return;
   let map=o.material.alphaTest?o.material.map:null;
   if(!depth.has(map))depth.set(map,new THREE.MeshDepthMaterial({map,side:THREE.DoubleSide,alphaTest:map?.48:0}));
   const clone=new THREE.Mesh(o.geometry,depth.get(map));

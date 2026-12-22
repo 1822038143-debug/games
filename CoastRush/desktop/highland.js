@@ -35,7 +35,8 @@ function buildRidge(){
  }
  return P(x,y,s)
  }
- const rock=new Batch(),mesa=new Batch(),stone=color(0x88796d),snow=color(0xe6f5ff);
+ const passDetail=mapId==="rally"?songyun(relief,noise,hash):null;
+ const rock=new Batch(),stone=color(0x88796d),snow=color(0xe6f5ff);
  function triangle(a,b,c){
  const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(n.y<0)n.negate();
  let h=(a.y+b.y+c.y)/3;
@@ -50,11 +51,11 @@ function buildRidge(){
  for(let x=x0,i=0;x<=x1;x+=step,i++){
  let d=relief(x,s);row.push(d);if(!i||!prev.length)continue;
  let a=prev[i-1],b=prev[i],c=row[i-1];
+ if(passDetail?.inside(x,s)){if(outer){rnd();rnd()}continue} // preserve both snow jitter draws
  if(outer){triangle(a,b,c);triangle(c,b,d);continue}
  let arid=clamp((s+175)/370+(x-mergeX)/600*clamp((x-mergeX)/100,0,1)+noise(x*.01,s*.01)*.55,0,1);
  let col=color(0xc7ce90).lerp(color(0xedc59d),arid).multiplyScalar(.88+.24*noise(x*.04,s*.04));
- let batch=arid>.67?mesa:turf;
- batch.tri(a,b,c,col);batch.tri(c,b,d,col);
+ turf.tri(a,b,c,col);turf.tri(c,b,d,col);
  }
  }
  }
@@ -63,7 +64,7 @@ function buildRidge(){
  const east=muchen?10240:13200,north=muchen?880:480;
  for(let x=-80;x<east;x+=1660){
  grid(x,min(x+1660,east),-1000,north,10,false);
- turf.finish(landMat).name='ridge-ground';mesa.finish(landMat).name='ridge-ground'
+ turf.finish(landMat).name='ridge-ground'
  }
  for(let area of [[-1520,east+1440,north,north+1440],[-1520,east+1440,-2440,-1000],[-1520,-80,-1000,north],[east,east+1440,-1000,north]]){
  grid(...area,40,true);rock.finish()
@@ -227,6 +228,7 @@ function buildRidge(){
  }
  }
  }
+ passDetail?.plant(firs,wild);
  firs.finish(basic(0xffffff,{map:spruce,vertexColors:true,alphaTest:.43}));
  if(muchen){
   const frosted=texture(512,1024,c=>{

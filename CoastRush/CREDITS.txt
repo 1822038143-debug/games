@@ -1,0 +1,19 @@
+COAST RUSH · 晴湾飞驰
+
+Ferrari 458 Italia model by vicent091036 via the Three.js car materials example.
+https://threejs.org/examples/webgl_materials_car.html
+https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6
+https://creativecommons.org/licenses/by/4.0/
+Converted from GLB, reorganized and quantized geometry. New paint, materials, plate, lighting and animated parts. License record (gltf/ferrari.glb, CC BY 4.0) https://github.com/mrdoob/three.js/issues/23089
+
+Poly Haven · CC0
+Wasteland Clouds (Pure Sky) — Jarod Guest and Sergej Majboroda
+https://polyhaven.com/a/wasteland_clouds_puresky
+Asphalt 02 — Rob Tuytel
+https://polyhaven.com/a/asphalt_02
+Sparse Grass — Amal Kumar
+https://polyhaven.com/a/sparse_grass
+
+Three.js r160
+
+

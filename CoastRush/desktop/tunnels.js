@@ -1,0 +1,107 @@
+'use strict';
+// Each concrete liner follows the local grade. The rock shell leaves an actual open bore.
+function buildTunnels(){
+ for(const [id,t] of tunnels.entries()){
+ const len=t.to-t.from,roof=new Batch(),cladding=new Batch(),fixtures=new Batch(),mass=new Batch();
+ const pt=(d,z,y)=>P(t.from+d,tubeSlope(t,t.from+d)+y,t.s+z);
+ const trim=[0x32c8cf,0xfa8b35,0x98cb5d][id];
+ const arch=(d,k,r=8.65)=>pt(d,r*cos(k*Math.PI/20),4.2+.65*r*sin(k*Math.PI/20));
+ function strip(b,a,c,z,y,h,col){
+ b.quad(pt(a,z,y),pt(c,z,y),pt(c,z,h),pt(a,z,h),color(col))
+ }
+ for(let d=0;d<len;d+=5){
+ let e=min(d+5,len);
+ for(let k=0;k<20;k++){
+ let co=color(k%5===0?0x263344:0x364351).multiplyScalar(.58+.3*cos(d*.43));
+ roof.quad(arch(d,k),arch(e,k),arch(e,k+1),arch(d,k+1),co)
+ }
+ for(let j of [-1,1]){
+ strip(cladding,d,e,j*8.63,-.65,4.24,0x737d8b);
+ strip(roof,d,e,j*8.59,1.26,1.86,trim);
+ strip(roof,d,e,j*8.58,1.08,1.24,0xf0e5c4);
+ strip(roof,d,e,j*8.6,3.78,4.22,0x26313e);
+ strip(roof,d,e,j*8.19,-.1,.71,0x283140);
+ roof.quad(pt(d,j*8.19,.71),pt(e,j*8.19,.71),pt(e,j*8.67,.71),pt(d,j*8.67,.71),color(0x74828a));
+ strip(fixtures,d,d+1.54,j*8.17,.39,.5,id===1?0xffbc52:0x90ecff);
+ if(d%15===0){
+ let x=j*3.94;
+ for(let [w,y,col] of [[.77,8.44,0x0a101c],[.45,8.36,0xfff5d5]]){
+ fixtures.quad(pt(d,x-w*.5,y),pt(d+4,x-w*.5,y),pt(d+4,x+w*.5,y),pt(d,x+w*.5,y),color(col))
+ }
+ }
+ if(d%90===35){
+ strip(roof,d,d+1.2,j*8.51,.71,2.73,0xd84323);
+ strip(fixtures,d-.17,d+1.37,j*8.45,2.78,3.28,0x38e1b0)
+ }
+ }
+ }
+ const tile=texture(512,384,c=>{
+ c.fillStyle='#a5b0bb';c.fillRect(0,0,512,384);
+ for(let j=0;j<384;j+=32)for(let k=0;k<512;k+=64){
+ c.fillStyle='rgba(18,25,33,'+rand(.05,.22)+')';c.fillRect(k,j,63,31)
+ }
+ let g=c.createLinearGradient(0,0,0,384);g.addColorStop(0,'#0614289a');g.addColorStop(.56,'#08182923');g.addColorStop(1,'#06121add');c.fillStyle=g;c.fillRect(0,0,512,384)
+ });
+ const tiles=basic(0xffffff,{map:tile,vertexColors:true});
+ tiles.onBeforeCompile=sh=>{
+ sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight*=.54+.37*cos(6.283185*vMapUv.x/3.);\n#include <opaque_fragment>')
+ };
+ // Five-metre wall modules, lit by the paired lamps.
+ for(let k=1;k<cladding.uv.length;k+=12){
+ let n=Math.floor(k/24);for(let u of [0,2,4,6,8,10])cladding.uv[k+u-1]+=n;
+ }
+ roof.finish();cladding.finish(tiles);fixtures.finish();
+ for(let sign of [1,-1]){
+ const base=sign===1?0:len;
+ for(let k=0;k<20;k++){
+ let a=arch(base,k),b=arch(base,k+1);
+ let u=pt(base,8.65*cos(k*Math.PI/20),14),v=pt(base,8.65*cos((k+1)*Math.PI/20),14);
+ mass.quad(a,b,v,u,color(0x909190));
+ mass.quad(a,b,arch(base-sign*.3,k+1,9.17),arch(base-sign*.3,k,9.17),color(0x212b38))
+ }
+ for(let j of [-1,1]){
+ let u=pt(base+sign*2,j*12.3,-1);
+ block(u,4.1,15,7.35,0x8f9294);
+ for(let k=0;k<6;k++)block(pt(base-sign*.14,j*9.24,k*.77),.24,.74,1.19,k%2?0x161c24:0xffb636);
+ }
+ block(pt(base+sign*2,0,13.97),4.7,.55,33,0x58626e);
+ const plate=texture(1024,192,(c,w,h)=>{
+ c.fillStyle='#14232d';c.fillRect(0,0,w,h);c.fillStyle='#'+color(trim).getHexString();c.fillRect(0,0,19,h);
+ c.textAlign='center';c.fillStyle='#fff';c.font='bold 98px Microsoft YaHei';c.fillText(t.name+'隧道   '+len+' m',512,130)
+ });
+ const face=mesh(new THREE.PlaneGeometry(12.5,2.35),basic(0xffffff,{map:plate}));
+ face.position.copy(pt(base-sign*.46,0,12.04));face.rotation.y=-sign*Math.PI/2;
+ }
+ const lobe=(d,z)=>{
+ let u=clamp(min(d,len-d)/92,0,1),v=clamp((147-abs(z))/131,0,1);
+ return pt(d,z,-3+v*(18+u*(55+23*cos(d*.031)+12*sin(z*.067)+rand(-6,6))))
+ };
+ let last;
+ for(let n=0;n<=Math.ceil(len/10);n++){
+ let d=mix(2,len-2,n/Math.ceil(len/10)),row=[];
+ for(let z=-150;z<=150;z+=10){
+ let b=lobe(d,z),k=row.length;row.push(b);
+ if(last&&k){
+ let col=color(0x837b70).multiplyScalar(rand(.60,1.08)+.014*(b.y-row[k-1].y));
+ mass.quad(last[k-1],last[k],b,row[k-1],col)
+ }
+ if((n===0||d===len-2)&&abs(z)>=20){
+ let r=z-Math.sign(z)*10;
+ mass.quad(pt(d,r,-4),pt(d,z,-4),b,lobe(d,r),color(0x6e695e))
+ }
+ }
+ last=row
+ }
+ mass.finish()
+ }
+}
+function tunnelLighting(){
+ const t=tubeAt(p.x,p.s);
+ let fade=t?clamp(min(p.x-t.from,t.to-p.x)/20,0,1):0;
+ sunlight.intensity=2.22*(1-fade*.95);
+ const hemi=scene.children.find(o=>o.isHemisphereLight);
+ hemi.intensity=1.63*(1-fade*.55);
+ scene.fog.color.set(0xcad8df).lerp(color(0x405267),fade);
+ scene.fog.density=.00092+.0016*fade
+}
+

@@ -91,9 +91,10 @@ if(this.xyz.length>45000){
    geo.setAttribute(key,new THREE.BufferAttribute(dst,size))
   }
   const tile=mesh(geo,mat,group);
-  if(mapId==="rally"){
+  if(rally){
    tile.matrixAutoUpdate=false;
-   if(this===wild)limitDetail(tile,340);
+   if(mat.userData.detailRange)limitDetail(tile,mat.userData.detailRange);
+   else if(this===wild)limitDetail(tile,340);
    else if(this===env||this===lines)limitDetail(tile,1030);
    else if(mat.alphaTest)limitDetail(tile,1550);
    else if(mat.userData.flat)limitDetail(tile,2650)
@@ -249,8 +250,8 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  vec3 sheen=mix(vec3(.19,.28,.36),vec3(.8,.66,.44),glint);
  outgoingLight=asphaltCol*(.54-.115*tire-.18*wet)+sheen*fres*(.08+.37*wet)*speckle+glint*vec3(.44,.33,.22)*(.36+nor.x*.2);
  outgoingLight*=.76+.24*smoothstep(.0,.15,min(vMapUv.x,1.-vMapUv.x));
-${mapId==='rally'?` // Trail wear follows lateral position and distance through the bend.
- float passMask=smoothstep(8910.,9010.,vMapUv.y*14.)*(1.-smoothstep(9580.,9670.,vMapUv.y*14.));
+${rally?` // Trail wear follows lateral position and distance through the bend.
+ float passMask=${muchen?'1.':'smoothstep(8910.,9010.,vMapUv.y*14.)*(1.-smoothstep(9580.,9670.,vMapUv.y*14.))'};
  float offset=.041*sin(vMapUv.y*.62)+.023*sin(vMapUv.y*1.27);
  float wheel=abs(abs(fract((vMapUv.x+offset)*4.)-.5)-.154);
  float rut=(1.-smoothstep(.025,.105,wheel))*(.32+.68*wet);
@@ -280,7 +281,7 @@ ${mapId==='rally'?` // Trail wear follows lateral position and distance through 
  #ifdef ROAD
  float pooled=smoothstep(.062,.26,texture2D(map,vMapUv*vec2(1.92,.61)).r);
  float film=.42+.54*pooled+.13*tire;
- ${mapId==='rally'?'film=mix(film,.22+.42*pooled+.32*rut,passMask);':''}
+ ${rally?'film=mix(film,.22+.42*pooled+.32*rut,passMask);':''}
  outgoingLight=wetSurface(outgoingLight,wp,nor,eye,film);
  #endif
  ${rally&&(b===paving||b===lines)?tunnels.map(t=>`
@@ -291,6 +292,11 @@ ${mapId==='rally'?` // Trail wear follows lateral position and distance through 
  float light=.18+.36*pool+.44*head+.12*smoothstep(7.,11.,center);
  outgoingLight=outgoingLight*vec3(.79,.9,1.)*light+vec3(.024,.033,.045)*pool;
  }`).join(''):""}
+ ${muchen&&b===lines?`
+ vec3 gritDetail=texture2D(map,wp.xz*.36).rgb;
+ float rutShade=texture2D(grass,wp.zx*.042).r;
+ outgoingLight=mix(outgoingLight,gritDetail*.67,.29)*(.77+rutShade*.68);
+ `:''}
  ${b===lines?'outgoingLight*=.67+.25*texture2D(roadN,wp.xz*.72).x;':''}
  // A short headlight pool keeps the lane visible after dark.
  float beam=1.-smoothstep(8.,72.,distance(wp,cameraPosition));

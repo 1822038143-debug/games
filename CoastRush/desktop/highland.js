@@ -13,6 +13,15 @@ function buildRidge(){
  t*=t*(3-2*t);u*=u*(3-2*u);
  return mix(mix(hash(a,b),hash(a+1,b),t),mix(hash(a,b+1),hash(a+1,b+1),t),u)
  }
+ // Extend the distance field past the physics lookup radius for continuous banks.
+ const vergeDistance=new Map();
+ if(muchen)for(const route of stages)for(let i=0;i<route.length;i+=2){
+  const q=route[i],cx=Math.round(q.x/10)*10,cs=Math.round(q.s/10)*10;
+  for(let x=cx-70;x<=cx+70;x+=10)for(let s=cs-70;s<=cs+70;s+=10){
+   const k=x*4096+s,ds=(x-q.x)**2+(s-q.s)**2;
+   if(ds<(vergeDistance.get(k)??4356))vergeDistance.set(k,ds)
+  }
+ }
  function relief(x,s){
  let rim=max(s-(muchen?800:423),-s-955,-x-55,x-finishX-110);
  let f=clamp(rim/690,0,1),crag=0;
@@ -22,7 +31,14 @@ function buildRidge(){
  const roadDistance=x<=0||x>=finishX?abs(s):nearest(x,s).d;
  let y=ground(x,s)-.29;
  // Leave a bed beneath the shoulder strips, including the hairpin crests.
- if(muchen&&roadDistance<31)y-=.56;
+ if(muchen){
+  if(roadDistance<31)y-=.56;
+  // Rock cuts grow only beyond the drivable shoulder and roll off at the tunnel.
+  const bank=clamp((sqrt(vergeDistance.get(x*4096+s)??4356)-31)/35,0,1);
+  const safe=clamp((abs(s-muchenBore.s)+max(0,muchenBore.from-x,x-muchenBore.to)-44)/112,0,1);
+  const zone=clamp(min((x-550)/320,(mergeX-x-200)/320,(1000-abs(s))/200),0,1);
+  y+=zone*safe*bank*bank*(3-2*bank)*max(0,noise(x*.007,s*.009)-.34)*(57+42*noise(x*.05,s*.05))
+ }
  if(rim>0){
   // Keep the horizon open behind the finish, framing the valley with ridges.
   const valley=clamp((x-finishX-100)/680,0,1);
@@ -35,7 +51,7 @@ function buildRidge(){
  }
  return P(x,y,s)
  }
- const passDetail=mapId==="rally"?songyun(relief,noise,hash):null;
+ const passDetail=songyun(relief,noise,hash);
  const rock=new Batch(),stone=color(0x88796d),snow=color(0xe6f5ff);
  function triangle(a,b,c){
  const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(n.y<0)n.negate();
@@ -60,6 +76,7 @@ function buildRidge(){
  }
  }
  // Flush terrain in strips to limit the peak size of geometry buffers.
+ if(!muchen){
  const landMat=shaded(basic(0xffffff,{vertexColors:true}),turf);
  const east=muchen?10240:13200,north=muchen?880:480;
  for(let x=-80;x<east;x+=1660){
@@ -68,6 +85,7 @@ function buildRidge(){
  }
  for(let area of [[-1520,east+1440,north,north+1440],[-1520,east+1440,-2440,-1000],[-1520,-80,-1000,north],[east,east+1440,-1000,north]]){
  grid(...area,40,true);rock.finish()
+ }
  }
  const gravel=new Batch(),shoulders=new Batch(),grit=texture(768,768,(c,w,h)=>{
  c.fillStyle='#af8967';c.fillRect(0,0,w,h);
@@ -190,6 +208,7 @@ function buildRidge(){
  }
  }
  });
+ const outcrops=new Batch();
  function boulder(center,h){
  const tint=color(rnd()>.5?0x988372:0x79695d);
  let rx=h*rand(.72,1.39),rz=h*rand(.61,1.36),a=[],b=[],top=up(center,h);
@@ -201,8 +220,8 @@ function buildRidge(){
  }
  for(let j=0;j<6;j++){
  let k=(j+1)%6,lum=.6+.36*cos(.94+j*TAU/6);
- env.quad(a[j],b[j],b[k],a[k],tint.clone().multiplyScalar(lum));
- env.tri(b[j],top,b[k],tint.clone().multiplyScalar(lum+.35))
+ outcrops.quad(a[j],b[j],b[k],a[k],tint.clone().multiplyScalar(lum));
+ outcrops.tri(b[j],top,b[k],tint.clone().multiplyScalar(lum+.35))
  }
  }
  // Roadside vegetation and exposed boulders.
@@ -210,7 +229,7 @@ function buildRidge(){
  for(let i=0;i<7200;i++){
  let q=sample(rand(0,a.len),a,(rnd()>.5?1:-1)*rand(17,103));
  let {x,s}=q;if(a.north&&(x<440||x>mergeX-30)||tubeAt(x,s,10)||nearest(x,s).d<16.9)continue;
- let base=relief(x,s);base.y-=.34;
+ let base=muchen?P(x,passDetail.bed(x,s),s):relief(x,s);base.y-=.34;
  const icy=muchen&&snowy(x,s);
  if((!a.north||icy||muchen&&i%2)&&x<mergeX-70&&i%3===1){
  let h=rand(5,19);
@@ -228,7 +247,20 @@ function buildRidge(){
  }
  }
  }
- passDetail?.plant(firs,wild);
+ const basalt=shaded(basic(0xffffff,{vertexColors:true}),env);
+ const compileStone=basalt.onBeforeCompile;
+ basalt.customProgramCacheKey=()=>'basalt';
+ basalt.userData.detailRange=550;
+ basalt.onBeforeCompile=sh=>{
+  compileStone(sh);sh.uniforms.stoneMap={value:passDetail.strata};
+  sh.fragmentShader='uniform sampler2D stoneMap;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+   vec2 uvRock=vec2(wp.x-.49*wp.z,wp.y+.55*wp.z);
+   float textureRock=texture2D(stoneMap,uvRock*.4).r;
+   outgoingLight*=vec3(.83,.9,1.)*(.49+.76*textureRock+.31*texture2D(stoneMap,wp.xz*.83).r);
+   #include <opaque_fragment>`)
+ };
+ outcrops.finish(basalt).name='rock-faces';
+ passDetail.plant(firs,wild,icyFirs);
  firs.finish(basic(0xffffff,{map:spruce,vertexColors:true,alphaTest:.43}));
  if(muchen){
   const frosted=texture(512,1024,c=>{
@@ -236,7 +268,7 @@ function buildRidge(){
    c.globalCompositeOperation='source-atop';
    for(let i=0;i<850;i++){
     c.fillStyle=i%3?'#d6e5f1a6':'#f7fcffcc';
-    c.fillRect(rand(-50,512),rand(0,940),rand(17,90),rand(2,10))
+    c.beginPath();c.ellipse(rand(-50,512),rand(0,940),rand(17,90)*.46,rand(2,10),sin(i*2.4)*.42,0,TAU);c.fill()
    }
   });
   icyFirs.finish(basic(0xffffff,{map:frosted,vertexColors:true,alphaTest:.43})).name='muchen-snow-pines'
@@ -246,7 +278,7 @@ function buildRidge(){
  for(let i=0;i<43000;i++){
  let a=stages[i%2],q=sample(rand(0,a.len),a,(rnd()<.5?-1:1)*rand(12,29));
  if((muchen&&snowy(q.x,q.s))||tubeAt(q.x,q.s,3)||nearest(q.x,q.s).d<13.4)continue;
- let u=relief(q.x,q.s),v=u.clone().add(P(.93,0,.37)),h=rand(.22,.86);
+ let u=muchen?P(q.x,passDetail.bed(q.x,q.s),q.s):relief(q.x,q.s),v=u.clone().add(P(.93,0,.37)),h=rand(.22,.86);
  wild.quad(u,v,up(v,h),up(u,h),color(i%2?0xd4bc8c:0xf7dc95))
  }
  wild.finish(basic(0xffffff,{map:grassTuft,vertexColors:true,alphaTest:.47}));

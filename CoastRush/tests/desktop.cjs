@@ -15,6 +15,8 @@ function checkGround(){
  scene.updateMatrixWorld(true);
  scene.traverse(o=>{
   if(!o.isMesh)return;
+  const vertices=o.geometry.attributes.position?.array;
+  if(vertices)for(let i=0;i<vertices.length;i++)if(!Number.isFinite(vertices[i]))throw Error('Non-finite vertex in '+(o.parent.name||o.name||o.uuid));
   const name=o.parent.name||o.name;
   const bed=name==='ridge-ground'||name==='terrain';
   if(!bed&&name!=='gravel-surface'&&o.material.map!==asphalt)return;

@@ -355,7 +355,7 @@ let previous=performance.now(),accum=0;
 function draw(dt){
  pose(player,p,dt);
  if(racing())for(let r of rivals){r.model.root.visible=!r.done&&hypot(r.point.x-p.x,r.point.s-p.s)<290;if(r.model.root.visible)pose(r.model,r.point,dt)}
- effects(dt);view(dt);if(mapId==="rally")updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ effects(dt);view(dt);if(rally)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);

@@ -249,6 +249,18 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  vec3 sheen=mix(vec3(.19,.28,.36),vec3(.8,.66,.44),glint);
  outgoingLight=asphaltCol*(.54-.115*tire-.18*wet)+sheen*fres*(.08+.37*wet)*speckle+glint*vec3(.44,.33,.22)*(.36+nor.x*.2);
  outgoingLight*=.76+.24*smoothstep(.0,.15,min(vMapUv.x,1.-vMapUv.x));
+${mapId==='rally'?` // Trail wear follows lateral position and distance through the bend.
+ float passMask=smoothstep(8910.,9010.,vMapUv.y*14.)*(1.-smoothstep(9580.,9670.,vMapUv.y*14.));
+ float offset=.041*sin(vMapUv.y*.62)+.023*sin(vMapUv.y*1.27);
+ float wheel=abs(abs(fract((vMapUv.x+offset)*4.)-.5)-.154);
+ float rut=(1.-smoothstep(.025,.105,wheel))*(.32+.68*wet);
+ float verge=1.-smoothstep(.01,.09,min(vMapUv.x,1.-vMapUv.x));
+ vec2 m=vec2(vMapUv.x*12.,vMapUv.y*.98);
+ float repair=(1.-smoothstep(.31,.37,abs(fract(m.x+.13*sin(m.y))-.5)))
+              *(1.-smoothstep(.09,.11,abs(fract(m.y)-.5)))*step(.75,fract(sin(dot(floor(m),vec2(17.,39.)))*721.1));
+ outgoingLight*=1.-passMask*(.31*rut+.19*repair);
+ outgoingLight+=passMask*verge*asphaltCol*vec3(.26,.16,.074);
+`:''}
  #endif
  ${campus&&b===env?`
  vec3 norm=normalize(cross(dFdx(wp),dFdy(wp)));
@@ -267,7 +279,9 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  outgoingLight*=vec3(1.07,1.,.92);
  #ifdef ROAD
  float pooled=smoothstep(.062,.26,texture2D(map,vMapUv*vec2(1.92,.61)).r);
- outgoingLight=wetSurface(outgoingLight,wp,nor,eye,.42+.54*pooled+.13*tire);
+ float film=.42+.54*pooled+.13*tire;
+ ${mapId==='rally'?'film=mix(film,.22+.42*pooled+.32*rut,passMask);':''}
+ outgoingLight=wetSurface(outgoingLight,wp,nor,eye,film);
  #endif
  ${rally&&(b===paving||b===lines)?tunnels.map(t=>`
  if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s.toFixed(3)}))<12.5){

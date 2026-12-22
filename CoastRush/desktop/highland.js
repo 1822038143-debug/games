@@ -94,7 +94,9 @@ function buildRidge(){
  function ribbons(arr){
  for(let i=0;i<arr.length-1;i++){
  let a=arr[i],b=a.next,soil=a.gravel;
- if(arr.north&&(a.x<417||a.x>mergeX+1))continue;
+ // The Catmull-Rom tangents already diverge before the split and after
+ // the merge. Cover both outer edges, but draw the common markings once.
+ if(arr.north&&(a.x<activeMap.fork-38||a.x>mergeX+46))continue;
  let split=a.x>401&&a.x<473||a.x>mergeX-61&&a.x<mergeX+20;
  let width=a.w,wide=b.w;
  let pass=climbAt(arr,a.l);
@@ -105,6 +107,7 @@ function buildRidge(){
  };
  // Match the pavement to the slope across the entire road, including on crests.
  for(let k=0;k<4;k++)band(width*(k*.5-1),width*(k*.5-.5),soil?gravel:paving,arr.north?.073:.062,0xffffff,k/4,(k+1)/4);
+ if(arr.north&&(a.x<activeMap.fork-3||a.x>mergeX+1))continue;
  if(!soil&&!split&&i%4===1)band(-.087,.087,lines,.094,0xffedbe);
  if(split||tubeAt(a.x,a.s,6))continue;
  for(let j of [-1,1]){

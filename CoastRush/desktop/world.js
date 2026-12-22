@@ -156,10 +156,15 @@ function pave(arr){
  let w=arr[0].w,major=!arr[0].id;
  for(let i=0;i<arr.length-1;i++){
  let p=arr[i],q=p.next;
- function band(l,r,col,h=.083,b=lines){
- b.quad(pos(p,l,0,h),pos(p,r,0,h),pos(q,r,0,h),pos(q,l,0,h),color(col),p.l/14,q.l/14)
+ function band(l,r,col,h=.083,b=lines,u0=0,u1=1){
+ b.quad(pos(p,l,0,h),pos(p,r,0,h),pos(q,r,0,h),pos(q,l,0,h),color(col),p.l/14,q.l/14,u0,u1)
  }
- band(-w,w,major?0xffffff:0xdedce5,major?.062:.04,paving);
+ // Wide coast roads must follow the cross slope; keep texture UVs continuous.
+ const strips=campus?1:4;
+ for(let k=0;k<strips;k++){
+  const u=k/strips,v=(k+1)/strips;
+  band((2*u-1)*w,(2*v-1)*w,major?0xffffff:0xdedce5,major?.062:.04,paving,u,v)
+ }
  let crossing=major?roads.slice(1).some(a=>[a[0],a.at(-1)].some(k=>hypot(p.x-k.x,p.s-k.s)<12)):nearest(p.x,p.s,true).d<main[0].w+1;
  for(let j of [-1,1]){
  if(!crossing){
@@ -382,7 +387,10 @@ function landscape(){
  rod(p,up(p,rand(2,12)),rand(6,28),0x6a6062,rand(2,6),13)
  }
  shadowAtlas.needsUpdate=true;
- for(let b of [env,lines,paving,turf])b.finish(shaded(basic(0xffffff,{map:b===paving?asphalt:null,vertexColors:true}),b));
+ for(let b of [env,lines,paving,turf]){
+  const layer=b.finish(shaded(basic(0xffffff,{map:b===paving?asphalt:null,vertexColors:true}),b));
+  if(b===turf)layer.name='terrain'
+ }
  leaves.finish(basic(0xffffff,{map:frond,vertexColors:true,alphaTest:.42}));
  wild.finish(basic(0xffffff,{map:grassTuft,vertexColors:true,alphaTest:.47}));
  const soft=texture(128,128,c=>{let g=c.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'#0009');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)});

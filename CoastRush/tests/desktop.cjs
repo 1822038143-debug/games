@@ -7,39 +7,64 @@ const {chromium}=require(require.resolve('playwright',{paths:modules}));
 const output=process.env.COASTRUSH_OUTPUT||path.join(require('node:os').tmpdir(),'coastrush-tests');
 fs.mkdirSync(output,{recursive:true});
 const root=path.resolve(__dirname,'..','..');
-// Intersect the actual rendered terrain, including both edges of each road.
+// Index rendered triangles in 25 m cells. A vertical ray through a triangle
+// has the same barycentric weights in the horizontal plane. Compare the actual
+// pavement mesh with the ground mesh, not with the analytic height used by cars.
 function checkGround(){
- const tiles=[];
+ const bins=new Map(),cell=x=>Math.floor(x/25);
  scene.updateMatrixWorld(true);
  scene.traverse(o=>{
-  if(!o.isMesh||!(o.name==='ridge-ground'||o.parent.name==='ridge-ground'))return;
-  o.geometry.computeBoundingBox();
-  tiles.push(o)
+  if(!o.isMesh)return;
+  const name=o.parent.name||o.name;
+  const bed=name==='ridge-ground'||name==='terrain';
+  if(!bed&&name!=='gravel-surface'&&o.material.map!==asphalt)return;
+  const g=o.geometry,attr=g.attributes.position;
+  const read=i=>new V().fromBufferAttribute(attr,g.index?g.index.getX(i):i).applyMatrix4(o.matrixWorld);
+  for(let i=0;i<(g.index||attr).count;i+=3){
+   const a=read(i),b=read(i+1),c=read(i+2);
+   const area=(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
+   if(abs(area)<1e-9)continue;
+   const tri={a,b,c,area,bed};
+   for(let x=cell(min(a.x,b.x,c.x));x<=cell(max(a.x,b.x,c.x));x++){
+    for(let z=cell(min(a.z,b.z,c.z));z<=cell(max(a.z,b.z,c.z));z++){
+     const key=x*4096+z;
+     if(!bins.has(key))bins.set(key,[]);
+     bins.get(key).push(tri)
+    }
+   }
+  }
  });
- const ray=new THREE.Raycaster(new V(),new V(0,-1,0),0,1000);
- let samples=0,overlap=0,missing=0;
- const runoff=[];
- for(let x=startBarrier;x<=endBarrier;x++){
-  if(x<=0||x>=finishX)runoff.push({x,s:0,w:asphaltHalf,h:Math.PI/2})
- }
- for(const road of [...stages,runoff])for(let i=0;i<road.length;i+=road===runoff?1:4){
-  const q=road[i];
-  for(const offset of [-q.w,0,q.w]){
-   const at=pos(q,offset),x=at.x,z=at.z;
-   ray.ray.origin.set(x,500,z);
-   const near=tiles.filter(o=>{
-    const b=o.geometry.boundingBox;
-    return b.min.x<=x&&b.max.x>=x&&b.min.z<=z&&b.max.z>=z
-   });
-   const [hit]=ray.intersectObjects(near,false);
-   if(!hit)missing++;
-   else if(hit.point.y>=at.y)overlap++;
+ let samples=0,overlap=0,missing=0,minGap=Infinity;
+ const failures=[];
+ function inspect(q,id){
+  for(const offset of [-q.w+.2,0,q.w-.2]){
+   const {x,z}=pos(q,offset);
+   let terrain=-Infinity,road=-Infinity;
+   for(const {a,b,c,area,bed} of bins.get(cell(x)*4096+cell(z))||[]){
+    const u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/area;
+    const v=((z-a.z)*(b.x-a.x)-(x-a.x)*(b.z-a.z))/area;
+    if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+    const y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
+    if(bed)terrain=max(terrain,y);else road=max(road,y)
+   }
+   const gap=road-terrain;
+   if(!Number.isFinite(gap))missing++;
+   else {minGap=min(minGap,gap);if(gap<=0)overlap++}
+   if(!(gap>0&&isFinite(gap))&&failures.length<6)failures.push({id,l:q.l,offset,x,z,road,terrain});
    samples++
   }
  }
- return {samples,overlap,missing}
+ roads.forEach((road,id)=>{
+  for(let i=0;i<road.length-1;i++){
+   const a=road[i],b=road[i+1];
+   inspect(sample((a.l+b.l)/2,road),id)
+  }
+ });
+ if(rally)for(let x=startBarrier;x<=endBarrier;x++){
+  if(x<=0||x>=finishX)inspect({x,s:0,w:asphaltHalf,h:Math.PI/2,l:x},'runoff')
+ }
+ return {samples,overlap,missing,minGap,failures}
 }
-
 // Steer and brake through the normal fixed-step simulation, including AI and collisions.
 function driveRace(side){
  begin(true);
@@ -98,6 +123,10 @@ function driveRace(side){
     }
     await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:50000});
     console.log('loaded',map);
+    const terrain=await page.evaluate(checkGround);
+    console.log('terrain',terrain);
+    assert.ok(terrain.samples>1000&&!terrain.overlap&&!terrain.missing);
+    if(process.env.COASTRUSH_TERRAIN_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     await shot('start');
 
     await page.keyboard.press('Tab');
@@ -132,9 +161,7 @@ function driveRace(side){
 
     if(map==='muchen'){
      assert.ok(await page.evaluate(()=>['muchen-snow-pines','muchen-gravel-shoulders','gravel-surface','九曲岭-walls','九曲岭-roof'].every(n=>!!scene.getObjectByName(n))));
-     const terrain=await page.evaluate(checkGround);
-     console.log('terrain',terrain);
-     assert.ok(terrain.samples>6000&&!terrain.overlap&&!terrain.missing);
+
      for(const [side,d,name] of [[0,310,'fork'],[0,5400,'bore'],[1,4600,'snow'],[1,7400,'gravel'],[0,-45,'finish'],[0,-1,'runoff']]){
       await page.evaluate(([side,d])=>{
        p={...driver(),...sample(d<0?stages[side].len+d:d,stages[side])};

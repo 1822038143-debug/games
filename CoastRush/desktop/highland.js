@@ -14,13 +14,13 @@ function buildRidge(){
  return mix(mix(hash(a,b),hash(a+1,b),t),mix(hash(a,b+1),hash(a+1,b+1),t),u)
  }
  function relief(x,s){
- let rim=max(s-423,-s-902,-x-55,x-finishX-110);
+ let rim=max(s-423,-s-955,-x-55,x-finishX-110);
  let f=clamp(rim/690,0,1),crag=0;
  for(let i=0,k=260;i<6;i++,k*=.487)crag+=k*(1-abs(noise((x+s*.36)/k,(s-x*.36)/k)*2-1));
  let y=ground(x,s)-.29;
  if(rim>0)y+=f*(crag*1.53+16);
  else{
- let edge=clamp((nearest(x,s).d-17)/30,0,1);
+ let edge=clamp((nearest(x,s).d-24)/30,0,1);
  y+=edge*edge*(.4+noise(x*.021,s*.021)*7+max(0,1-abs(s+95)/205)*clamp((x-600)/440,0,1)*clamp((mergeX-120-x)/740,0,1)*(crag*.34))
  }
  return P(x,y,s)
@@ -51,10 +51,10 @@ function buildRidge(){
  // Flush terrain in strips to limit the peak size of geometry buffers.
  const landMat=shaded(basic(0xffffff,{vertexColors:true}),turf);
  for(let x=-80;x<13200;x+=1660){
- grid(x,x+1660,-920,480,10,false);
+ grid(x,x+1660,-1000,480,10,false);
  turf.finish(landMat);mesa.finish(landMat)
  }
- for(let area of [[-1520,14640,480,1920],[-1520,14640,-2360,-920],[-1520,-80,-920,480],[13200,14640,-920,480]]){
+ for(let area of [[-1520,14640,480,1920],[-1520,14640,-2440,-1000],[-1520,-80,-1000,480],[13200,14640,-1000,480]]){
  grid(...area,40,true);rock.finish()
  }
  const gravel=new Batch(),grit=texture(768,768,(c,w,h)=>{
@@ -71,14 +71,29 @@ function buildRidge(){
  let g=c.createLinearGradient(x-55,0,x+55,0);g.addColorStop(0,'#33211000');g.addColorStop(.5,'#38251564');g.addColorStop(1,'#33211000');c.fillStyle=g;c.fillRect(x-55,0,110,h)
  }
  });
+ function turnBoard(q,outside,w){
+ let z=outside*(w+1.43),base=pos(q,z);
+ rod(base,up(base,2.13),.066,0x303940);
+ // The outside chevron faces approaching drivers and points into the bend.
+ const corner=(u,y)=>pos(q,z+outside*u*.93,u*.37,1.83+y);
+ env.quad(corner(-1.26,-.78),corner(1.26,-.78),corner(1.26,.78),corner(-1.26,.78),color(0x17202b));
+ for(let k of [-.54,.54])for(let side of [-1,1])
+ env.quad(up(corner(k-.57,0),0).add(P(-sin(q.h)*.05,0,-cos(q.h)*.05)),corner(k+.04,side*.66).add(P(-sin(q.h)*.05,0,-cos(q.h)*.05)),corner(k+.56,side*.66).add(P(-sin(q.h)*.05,0,-cos(q.h)*.05)),corner(k-.05,0).add(P(-sin(q.h)*.05,0,-cos(q.h)*.05)),color(0xffc416))
+ }
  function ribbons(arr){
  for(let i=0;i<arr.length-1;i++){
  let a=arr[i],b=a.next,soil=a.gravel;
  if(arr.north&&(a.x<417||a.x>mergeX+1))continue;
  let split=a.x>401&&a.x<473||a.x>mergeX-61&&a.x<mergeX+20;
- let width=soil?6.25:7.6;
- const band=(l,r,batch,h,col)=>batch.quad(pos(a,l,0,h),pos(a,r,0,h),pos(b,r,0,h),pos(b,l,0,h),color(col),a.l/14,b.l/14);
- band(-width,width,soil?gravel:paving,arr.north?.073:.062,0xffffff);
+ let width=a.w,wide=b.w;
+ let pass=climbAt(arr,a.l);
+ 
+ const band=(l,r,batch,h,col,u=0,v=1)=>{
+ const scale=x=>x*wide/width;
+ batch.quad(pos(a,l,0,h),pos(a,r,0,h),pos(b,scale(r),0,h),pos(b,scale(l),0,h),color(col),a.l/14,b.l/14,u,v)
+ };
+ // Match the pavement to the slope across the entire road, including on crests.
+ for(let k=0;k<4;k++)band(width*(k*.5-1),width*(k*.5-.5),soil?gravel:paving,arr.north?.073:.062,0xffffff,k/4,(k+1)/4);
  if(!soil&&!split&&i%4===1)band(-.087,.087,lines,.094,0xffedbe);
  if(split||tubeAt(a.x,a.s,6))continue;
  for(let j of [-1,1]){
@@ -89,8 +104,18 @@ function buildRidge(){
  rod(u,up(u,1.22),.105,0xf4ede1,.085,5);
  rod(up(u,.79),up(u,1.11),.105,soil?0xff551c:0x122032,.101,5)
  }
- if(!soil&&a.s< -65&&j===1){
- let t=pos(a,width+1.45),v=pos(b,width+1.45);
+ if(pass){
+ const t=pos(a,j*(width+.79)),v=pos(b,j*(wide+.79));
+ env.quad(up(t,.45),up(t,.85),up(v,.85),up(v,.45),color(0x9aa7ae));
+ env.quad(up(t,.85),up(t,.94),up(v,.94),up(v,.85),color(0xfff7d4));
+ if(i%2===0)rod(t,up(t,.87),.09,0x4e5861);
+ const bend=delta(sample(a.l+27,arr).h-sample(a.l-27,arr).h);
+ if(abs(bend)>.43&&bend*j<0){
+ band(j*(width-.84),j*(width-.11),lines,.105,i%2?0xf43429:0xfff7eb);
+ if(i%5===0)turnBoard(a,j,width)
+ }
+ }else if(!soil&&a.s< -65&&j===1){
+ let t=pos(a,width+1.45),v=pos(b,wide+1.45);
  env.quad(up(t,.51),up(t,.81),up(v,.81),up(v,.51),color(0xa7afb5));
  if(i%2===0)rod(t,up(t,.84),.095,0x737d8b)
  }
@@ -102,7 +127,7 @@ function buildRidge(){
  for(let [a,b] of [[-50,1],[finishX-1,finishX+100]]){
  for(let x=a;x<b;x+=3){
  let pt=(x,s)=>P(x,ground(x,s)+.054,s);
- paving.quad(pt(x,7.6),pt(x,-7.6),pt(x+3,-7.6),pt(x+3,7.6),white,x/14,(x+3)/14)
+ paving.quad(pt(x,asphaltHalf),pt(x,-asphaltHalf),pt(x+3,-asphaltHalf),pt(x+3,asphaltHalf),white,x/14,(x+3)/14)
  }
  }
  gravel.finish(shaded(basic(0xffffff,{map:grit,vertexColors:true}),lines));
@@ -151,8 +176,8 @@ function buildRidge(){
  // Roadside vegetation and exposed boulders.
  for(let a of stages){
  for(let i=0;i<7200;i++){
- let q=sample(rand(0,a.len),a,(rnd()>.5?1:-1)*rand(11,108));
- let {x,s}=q;if(a.north&&(x<440||x>mergeX-30)||tubeAt(x,s,10)||nearest(x,s).d<10.3)continue;
+ let q=sample(rand(0,a.len),a,(rnd()>.5?1:-1)*rand(17,103));
+ let {x,s}=q;if(a.north&&(x<440||x>mergeX-30)||tubeAt(x,s,10)||nearest(x,s).d<16.9)continue;
  let base=relief(x,s);base.y-=.34;
  if(!a.north&&x<mergeX-70&&i%3===1){
  let h=rand(5,19);
@@ -174,8 +199,8 @@ function buildRidge(){
  for(let i=0;i<9;i++)turbine(mergeX+100+137*i,-128-65*sin(i*.93));
  for(let i=0;i<6;i++)turbine(mergeX-70+233*i,215+74*sin(i));
  for(let i=0;i<43000;i++){
- let a=stages[i%2],q=sample(rand(0,a.len),a,(rnd()<.5?-1:1)*rand(8,26));
- if(tubeAt(q.x,q.s,3)||nearest(q.x,q.s).d<8.6)continue;
+ let a=stages[i%2],q=sample(rand(0,a.len),a,(rnd()<.5?-1:1)*rand(12,29));
+ if(tubeAt(q.x,q.s,3)||nearest(q.x,q.s).d<13.4)continue;
  let u=relief(q.x,q.s),v=u.clone().add(P(.93,0,.37)),h=rand(.22,.86);
  wild.quad(u,v,up(v,h),up(u,h),color(i%2?0xd4bc8c:0xf7dc95))
  }
@@ -183,8 +208,8 @@ function buildRidge(){
  function portal(x,label,accent,sub){
  let h=5.65;
  for(let j of [-1,1]){
- let u=P(x,ground(x,j*9)-.24,j*9);
- block(u,.76,h+2.6,.85,0x112638);block(up(u,.36),.85,1.4,1.13,accent);
+ let u=P(x,ground(x,j*12.4)-.24,j*12.4);
+ block(u,.76,h+4.2,.85,0x112638);block(up(u,.36),.85,1.4,1.13,accent);
  for(let k=0;k<6;k++)block(up(u,1.95+k*.54),.84,.16,.93,accent)
  }
  let panel=texture(1536,256,(c,w,h)=>{
@@ -194,8 +219,8 @@ function buildRidge(){
  c.font='bold 44px Arial';c.fillStyle=hex;c.fillText(sub,w/2,211);
  for(let j of [0,1])for(let i=0;i<5;i++)for(let k=0;k<5;k++)if((i+k)%2)c.fillRect(28+j*(w-243)+i*37,35+k*37,37,37)
  });
- let o=mesh(new THREE.PlaneGeometry(18.85,3.14),basic(0xffffff,{map:panel}));
- o.position.copy(P(x,ground(x,0)+h+1.46,0));o.rotation.y=-Math.PI/2;
+ let o=mesh(new THREE.PlaneGeometry(25.62,4.27),basic(0xffffff,{map:panel}));
+ o.position.copy(P(x,ground(x,0)+h+2.1,0));o.rotation.y=-Math.PI/2;
  }
  portal(30,'云 岭    /    起 点',0xffce25,'SKYLINE   •   RALLY     01');
  portal(392,'↖   北线  砂石       南线  柏油   ↗',0xffcf24,'NORTH    /    GRAVEL                        SOUTH    /    TARMAC');
@@ -203,11 +228,11 @@ function buildRidge(){
  portal(finishX,'终 点    /    FINISH',0xffcf24,'SKYLINE   •   RALLY');
  for(let x of [0,finishX]){
  let point=(a,b)=>P(x+a,ground(x+a,b)+.099,b);
- for(let i=-15;i<15;i++)for(let j=0;j<3;j++)
+ for(let i=-21;i<21;i++)for(let j=0;j<3;j++)
  lines.quad(point(j*.5,i*.5),point(j*.5+.5,i*.5),point(j*.5+.5,i*.5+.5),point(j*.5,i*.5+.5),color((i+j)%2?0xffffff:0x191f25))
  }
  for(let x0 of [0,410,mergeX,finishX-50])for(let j of [-1,1])for(let i=0;i<14;i++){
- let x=x0+(x0===410?-1:1)*(i*5+10),s=j*10.6;
+ let x=x0+(x0===410?-1:1)*(i*5+10),s=j*13.8;
  let u=P(x,ground(x,s),s),co=x0===410||x0===mergeX?(j>0?0xff8532:0x16c6ed):i%2?0xffcf24:0x152139;
  block(u,4.85,1.1,.7,co);
  if(i%2===0){rod(u,up(u,6),.065,0x212b35);block(up(u,2.3),.18,3.8,1.16,co)}

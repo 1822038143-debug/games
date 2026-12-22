@@ -158,7 +158,7 @@ function pave(arr){
  b.quad(pos(p,l,0,h),pos(p,r,0,h),pos(q,r,0,h),pos(q,l,0,h),color(col),p.l/14,q.l/14)
  }
  band(-w,w,major?0xffffff:0xdedce5,major?.062:.04,paving);
- let crossing=major?roads.slice(1).some(a=>[a[0],a.at(-1)].some(k=>hypot(p.x-k.x,p.s-k.s)<12)):nearest(p.x,p.s,true).d<10;
+ let crossing=major?roads.slice(1).some(a=>[a[0],a.at(-1)].some(k=>hypot(p.x-k.x,p.s-k.s)<12)):nearest(p.x,p.s,true).d<main[0].w+1;
  for(let j of [-1,1]){
  if(!crossing){
  band(j*(w-.77),j*(w-.56),0xfff8ec);
@@ -239,11 +239,11 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  outgoingLight=wetSurface(outgoingLight,wp,nor,eye,.42+.54*pooled+.13*tire);
  #endif
  ${rally&&(b===paving||b===lines)?tunnels.map(t=>`
- if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s}.))<9.){
+ if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s}.))<12.5){
  float pool=pow(.5+.5*cos((wp.x-${t.from}.-2.)*.418879),2.);
  float center=abs(-wp.z-(${t.s}.));
  float head=1.-smoothstep(8.,55.,distance(wp,cameraPosition));
- float light=.18+.36*pool+.44*head+.12*smoothstep(5.,8.,center);
+ float light=.18+.36*pool+.44*head+.12*smoothstep(7.,11.,center);
  outgoingLight=outgoingLight*vec3(.79,.9,1.)*light+vec3(.024,.033,.045)*pool;
  }`).join(''):""}
  ${b===lines?'outgoingLight*=.67+.25*texture2D(roadN,wp.xz*.72).x;':''}
@@ -339,16 +339,16 @@ function landscape(){
  land();roads.forEach(pave);
  for(let s=-280;s<1000;s+=rand(11,23)){
  let x=coast(s)+rand(5,14);
- if(nearest(x,s).d>10)palm(x,s,rand(7,14));
+ if(nearest(x,s).d>13)palm(x,s,rand(7,14));
  }
  for(let x of [13,19,34,47,65,80]){
  for(let s=16;s<194;s+=rand(20,34)){
- let xx=x+rand(-3,3);if(nearest(xx,s).d<10)continue;
+ let xx=x+rand(-3,3);if(nearest(xx,s).d<15)continue;
  if(x>30&&rnd()<.64)villa(xx,s,rand(9,14));else palm(xx,s,rand(8,16))
  }}
  for(let i=0;i<1800;i++){
  let x=rand(17,1150),s=rand(-510,1140),d=nearest(x,s).d;
- if(d<13||(x<94&&s>0&&s<200))continue;
+ if(d<15||(x<94&&s>0&&s<200))continue;
  if(i%17===0&&d>18)villa(x,s,rand(9,15));
  else if(i%11===0&&d<35)palm(x,s,rand(7,14));
  else pine(x,s,rand(5,14))
@@ -357,8 +357,8 @@ function landscape(){
  for(let i=0;i<6;i++)turbine(80+i*100,1060+60*sin(i));
  for(let [x,h,s,c] of [[-27,37,163,0xff4d37],[52,60,237,0xffae16],[-220,53,357,0x15b4b0],[310,68,580,0xff3446],[552,64,55,0xf04a71],[720,100,720,0xf59a22],[155,57,-365,0x24a5d8]])balloon(x,h,s,c);
  for(let i=0;i<40000;i++){
- let p=sample(rand(0,L),main,(rnd()<.5?-1:1)*rand(8.4,21)),x=p.x,s=p.s;
- if(x<coast(s)||nearest(x,s).d<8.2)continue;
+ let p=sample(rand(0,L),main,(rnd()<.5?-1:1)*rand(11.5,23)),x=p.x,s=p.s;
+ if(x<coast(s)||nearest(x,s).d<11)continue;
  let a=pos(p,0,0,.01),b=up(a,rand(.12,.43));b.x+=.12;
  let left=a.clone().add(P(-.65,-.04,.28)),right=a.clone().add(P(.65,-.04,-.28));wild.quad(left,right,up(right,b.y-a.y),up(left,b.y-a.y),color(0xcecf8e))
  }

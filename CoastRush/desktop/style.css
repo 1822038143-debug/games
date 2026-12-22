@@ -54,3 +54,5 @@
 .routeCard small{font-size:13px;color:#cfdbdf}
 @media(max-width:1200px){#roadbook{top:24%;font-size:14px}.atlasBody{gap:6px;padding:16px}.atlasBody button{padding:10px}}
 
+
+#edgeHint{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:#221507cf;border-left:4px solid #ff9d2c;color:#ffce78;font-size:16px;padding:7px 15px;letter-spacing:2px}

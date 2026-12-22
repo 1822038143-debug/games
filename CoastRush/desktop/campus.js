@@ -227,7 +227,7 @@ function buildYanyuan(){
  }
  }
  function clear(x,s){
- if(insideArea(x,s,shore)||nearest(x,s).d<10.6)return false;
+ if(insideArea(x,s,shore)||nearest(x,s).d<11.8)return false;
  let u=x/2.15+475,v=620-s/2.15;
  if((u>751&&u<824&&v>522&&v<586)||(u>744&&u<797&&v>650&&v<705)||(u<544&&v>384&&v<409)||(u>754&&u<814&&v>326&&v<440))return false;
  for(let [a,b,w,d,h] of structures)if(abs((x-a)*cos(h)-(s-b)*sin(h))<w+3&&abs((x-a)*sin(h)+(s-b)*cos(h))<d+3)return false;
@@ -244,7 +244,7 @@ function buildYanyuan(){
  }
  // Lakeside gardens, low foliage and weeping willow sprays.
  for(let [u,v] of [[765,340],[776,345],[783,436],[754,433],[721,402],[697,381],[687,433],[669,425],[661,386],[709,343],[803,436]]){
- let x=X(u),s=S(v);if(nearest(x,s).d<9.7)continue;
+ let x=X(u),s=S(v);if(nearest(x,s).d<11.8)continue;
  let h=rand(7.3,10.2);tree(x,s,h,0xb5b542);
  for(let j=0;j<36;j++){
  let t=j*2.4,r=h*rand(.24,.43),a=P(x+cos(t)*r,h*.77,s+sin(t)*r),b=P(x+cos(t)*r*1.1,rand(.3,4.5),s+sin(t)*r*1.1);
@@ -252,17 +252,17 @@ function buildYanyuan(){
  }
  }
  for(let [u,v] of [[794,441],[797,448],[804,444],[809,445],[793,435],[783,437],[797,432],[805,450],[797,461],[776,431],[787,429],[782,440],[786,352],[797,358],[804,367],[809,374],[821,399],[831,410]]){
- if(nearest(X(u),S(v)).d>10)tree(X(u),S(v),rand(6,11))
+ if(nearest(X(u),S(v )).d>11.8)tree(X(u),S(v),rand(6,11))
  }
  for(let i=0;i<shore.length;i++){
  let [x,s]=shore[i],[a,b]=shore[(i+1)%shore.length],n=Math.ceil(hypot(a-x,b-s)/2.6);
  for(let j=0;j<n;j++){
- let u=mix(x,a,j/n),v=mix(s,b,j/n);solid(u,v,1.52);
+ let u=mix(x,a,j/n),v=mix(s,b,j/n);if(nearest(u,v,true).d<cityHalf+2.2)continue;solid(u,v,1.52);
  rod(P(u,.006,v),P(u,rand(.22,.89),v),1.84,0x817565,rand(.39,1.44),6)
  }
  }
  for(let d=7;d<L;d+=29){
- let p=sample(d,main,-8.84);
+ let p=sample(d,main,-cityHalf-1.3);
  if(insideArea(p.x,p.s,shore)||nearest(p.x,p.s).d<6)continue;
  if(p.s<S(641)&&p.s>S(704)&&p.x>X(722))continue;
  if(abs(p.s-S(550))<25&&p.x>X(764))continue;
@@ -276,14 +276,14 @@ function buildYanyuan(){
  }
  for(let i=0;i<main.length-1;i++){
  let a=main[i],b=main[i+1];for(let side of [-1,1]){
- let r=side*7.94;
+ let r=side*(cityHalf+.34);
  let pt=pos(a,r);if(roads.slice(1).some(arr=>arr.some(v=>hypot(v.x-pt.x,v.s+pt.z)<5)))continue;
  let q=(p,r,y)=>pos(p,r*side,0,y);
  for(let j=0;j<3;j++){
  let f=j/3,u=(j+1)/3-.006;
  const l=(x,y,t)=>q(a,x,y).lerp(q(b,x,y),t);
- env.quad(l(7.62,.09,f),l(7.62,.21,f),l(7.62,.21,u),l(7.62,.09,u),color(0x857d73));
- env.quad(l(7.62,.21,f),l(7.94,.21,f),l(7.94,.21,u),l(7.62,.21,u),color(0xd2c4b2));
+ env.quad(l((cityHalf+.02),.09,f),l((cityHalf+.02),.21,f),l((cityHalf+.02),.21,u),l((cityHalf+.02),.09,u),color(0x857d73));
+ env.quad(l((cityHalf+.02),.21,f),l((cityHalf+.34),.21,f),l((cityHalf+.34),.21,u),l((cityHalf+.02),.21,u),color(0xd2c4b2));
  }
  }
  }

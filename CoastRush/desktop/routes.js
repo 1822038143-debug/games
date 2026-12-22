@@ -1,7 +1,8 @@
 'use strict';
 const rally=new URLSearchParams(location.search).get('map')==='rally';
 const campus=!rally&&new URLSearchParams(location.search).get('map')!=='coast';
-const recordKey=rally?'cr-ridge-long-best':campus?'yanyuan-best':'coastrush-best';
+const previousRecordKey=rally?'cr-ridge-long-best':campus?'yanyuan-best':'coastrush-best';
+const recordKey=previousRecordKey+'-wide';
 const raceName=rally?'云岭拉力赛':campus?'燕园赛':'环岛赛';
 // Digitized against the 1650 px wide PKU main campus plan, north up.
 // One map unit is assigned 2.15 game metres, with generous curve radii.

@@ -50,7 +50,7 @@ for(let j of [-1,1]){
 function placeGate(g,group=gate){
  if(rally)for(let side of group.children)side.children[1].material=g.l===490?lineBanners[+(g.s>0)]:banner;
  group.position.copy(pos(g));group.rotation.y=-g.h;
- group.children.forEach((c,i)=>{let x=i?8.1:-8.1;c.position.set(x,pos(g,x).y-group.position.y,0)})
+ group.children.forEach((c,i)=>{let x=(i?1:-1)*(g.w+.75);c.position.set(x,pos(g,x).y-group.position.y,0)})
 }
 let input={gas:0,brake:0,left:0,right:0,slide:0,boost:0},mode='free',paused=false,checkpoint=0,time=0,countdown=0,penalty=0,drift=0,notice=0,best=0,finished=false;
 try{best=+localStorage.getItem(recordKey)||0}catch{}
@@ -84,7 +84,7 @@ function begin(race){
  $('overlay').hidden=true;$('mode').textContent=race?(rally?'云岭拉力':campus?'燕园竞速':'环岛竞速'):'自由驾驶';
  $('info').textContent=rally?'高原 · 南北双线':(campus?'北京大学 · 燕园':'晴湾海岸')+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
  $('race').innerHTML='';$('message').textContent='';
- $('prompt').hidden=race;$('flash').textContent='';
+ $('edgeHint').hidden=true;$('prompt').hidden=race;$('flash').textContent='';
  placeGate(gates[0]);gate.visible=race||(!rally&&!campus);clearTrails();
 }
 function resume(){
@@ -94,6 +94,8 @@ function resume(){
 function menu(){
  paused=true;clearKeys();$('overlay').hidden=false;
  $('title').textContent='已暂停';$('result').textContent=raceName+'个人最佳　'+(best?format(best):'暂无成绩');
+ const old=Number(savedItem(previousRecordKey,0));
+ if(old)$('result').innerHTML+='<br>旧版最佳　'+format(old);
  $('resume').textContent='继续驾驶';$('resume').hidden=false;$('start').textContent=(racing()?'重新开始':'开始')+raceName;silence()
 }
 function finish(){
@@ -174,6 +176,7 @@ function logic(dt){
  }
  }
  }
+ raceEdge(p,activeSpec,dt);
  if(rally&&stageChoose(before))return;
  let g=gates[checkpoint];
  if(crosses(before,p,g)){
@@ -229,7 +232,12 @@ function hud(){
  mapDraw();meterDraw();if(campus)showRegion(p);
  const marker=$('marker'),g=gates[checkpoint],d=hypot(g.x-p.x,g.s-p.s);
  let v=pos(g,0,0,6.6).project(camera);
- marker.hidden=(racing()&&(countdown>0||time<.8))||!gate.visible||(d<14&&!racing());
+ const near=racing()?nearest(p.x,p.s,true):null;
+ const along=near?.p?g.l-near.l:d;
+ // Distant gates can sit behind a mountain or beside an adjacent hairpin.
+ // Suppress the floating target until it is on the current approach.
+ const far=racing()&&(along>205||along< -18||d>215);
+ marker.hidden=far||(racing()&&(countdown>0||time<.8))||!gate.visible||(d<14&&!racing());
  if(!marker.hidden){
  let away=v.z>1||abs(v.x)>.92;
  marker.style.left=(away?(sin(atan2(g.x-p.x,g.s-p.s)-p.h)>0?91:9):50+v.x*50)+'%';
@@ -240,12 +248,13 @@ function hud(){
  }
  if(racing()){
  let missed=(p.x-g.x)*sin(g.h)+(p.s-g.s)*cos(g.h)>4;
- if(missed&&d<95){$('gateName').textContent='漏门 · 按 R 复位';marker.hidden=false}
+ if(!far&&missed&&d<95){$('gateName').textContent='漏门 · 按 R 复位';marker.hidden=false}
  let lower=checkpoint?gates[checkpoint-1].l:0;
- let {l,p:rp}=nearest(p.x,p.s,true);
+ let {l,p:rp}=near;
  let progress=rp&&l>=lower-5&&l<g.l+12?l:lower;
  let rank=1+rivals.filter(r=>rally?stageProgress(r.route,r.d)>stageProgress(main,progress):r.d>progress).length;
- $('race').innerHTML='<b>'+rank+'</b> / '+(rivals.length+1)+'　　'+format(time+penalty)+'<br>检查点　'+checkpoint+' / '+(rally&&branch<0?'待选线':gates.length);
+ $('race').innerHTML='<b>'+rank+'</b> / '+(rivals.length+1)+'　　'+format(time+penalty)+'<br>检查点　'+checkpoint+' / '+(rally&&branch<0?'待选线':gates.length)+(far&&along>0?'　·　'+Math.round(along)+' m':'');
+ $('edgeHint').hidden=!p.scrape||abs(p.v)<2;
  $('flash').textContent=countdown>0?Math.ceil(countdown):time<.72?'GO!':''
  }else{
  $('prompt').hidden=abs(p.v)>1;
@@ -349,6 +358,7 @@ function frame(now){
  while(accum>=step&&!paused){logic(step);accum-=step}
  draw(dt)
 }
+const edgeHint=document.createElement('div');edgeHint.id='edgeHint';edgeHint.hidden=true;edgeHint.textContent='擦边减速';$('hud').append(edgeHint);
 if(rally)setupRally();if(campus)$("go").childNodes[1].textContent=" 开始燕园赛 ";begin(false);draw(0);$("loading").remove();requestAnimationFrame(frame);
 
 

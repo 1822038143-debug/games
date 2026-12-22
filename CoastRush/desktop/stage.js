@@ -1,5 +1,5 @@
 'use strict';
-const stageName=i=>i===1?'北线':'南线',lineKey=i=>'cr-ridge-long-'+(i?'north':'south');
+const stageName=i=>i===1?'北线':'南线',lineKey=i=>'cr-ridge-pass-'+(i?'north':'south');
 let secondGate,dustCloud;
 const lineBanners=rally?trailColors.map((col,i)=>basic(0xffffff,{map:texture(128,768,(c,w,h)=>{
  c.fillStyle=col;c.fillRect(0,0,w,h);c.fillStyle='#0a1a28';c.fillRect(0,0,w,66);
@@ -38,6 +38,12 @@ function stageHUD(){
  else if(p.x<420)msg='距分岔 '+Math.ceil(420-p.x)+' m　 /　左北右南';
  else if(p.x<mergeX)msg=(p.s>0?'北线 · 碎石岭':'南线 · 松林谷')+'　/　'+surface;
  else msg='风口戈壁　/　终点直道';
+ const road=n.p?stages[n.p.id]:null;
+ const mountain=road&&climbAt(road,n.l);
+ if(mountain){
+ const slope=Math.round(100*stageGrade(road,n.l));
+ msg=mountain.name+'　·　'+(slope>0?'上坡 '+slope+'%':slope<0?'下坡 '+(-slope)+'%':'平坡')+'　/　海拔 '+Math.round(3180+ground(p.x,p.s))+' m'
+ }
  const bore=tubeAt(p.x,p.s);
  const approach=tunnels.find(t=>t.from>p.x&&t.from-p.x<245&&(t.route===2||t.route===(p.s>0?1:0)));
  if(racing()&&branch>=0&&n.p){
@@ -62,9 +68,11 @@ function stageHUD(){
  if(p.x>mergeX-230&&p.x<mergeX)note='两线汇合　'+Math.ceil(arr.merge-d)+' m';
  else if(p.x>=mergeX&&remain>160)note='终点　'+Math.ceil(remain)+' m';
  else if(p.x>475){
- for(let i=0;i<175;i+=15){
+ for(let i=0;i<210;i+=12){
  let turn=delta(sample(d+i+58,arr).h-sample(d+i,arr).h);
- if(abs(turn)>.31){note=(turn>0?'↱　右':'↰　左')+(abs(turn)>.59?'急弯':'弯')+'　'+(i?i+' m':'入弯');break}
+ if(abs(turn)>.31){
+ let sweep=abs(delta(sample(d+i+129,arr).h-sample(d+i,arr).h));
+ note=(turn>0?'↱　右':'↰　左')+(sweep>1.28?'发卡弯 · 减速':abs(turn)>.59?'急弯':'弯')+'　'+(i?i+' m':'入弯');break}
  }
  }
  cue.className='';cue.textContent=note;cue.hidden=cue.hidden||!note

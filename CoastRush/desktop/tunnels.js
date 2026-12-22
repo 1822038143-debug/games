@@ -3,7 +3,7 @@
 function buildTunnels(){
  for(const [id,t] of tunnels.entries()){
  const len=t.to-t.from,roof=new Batch(),cladding=new Batch(),fixtures=new Batch(),mass=new Batch();
- const pt=(d,z,y)=>P(t.from+d,tubeSlope(t,t.from+d)+y,t.s+z);
+ const pt=(d,z,y)=>P(t.from+d,tubeSlope(t,t.from+d)+y,t.s+z*1.38);
  const trim=[0x32c8cf,0xfa8b35,0x98cb5d][id];
  const arch=(d,k,r=8.65)=>pt(d,r*cos(k*Math.PI/20),4.2+.65*r*sin(k*Math.PI/20));
  function strip(b,a,c,z,y,h,col){
@@ -61,10 +61,10 @@ function buildTunnels(){
  }
  for(let j of [-1,1]){
  let u=pt(base+sign*2,j*12.3,-1);
- block(u,4.1,15,7.35,0x8f9294);
- for(let k=0;k<6;k++)block(pt(base-sign*.14,j*9.24,k*.77),.24,.74,1.19,k%2?0x161c24:0xffb636);
+ block(u,4.1,15,10.14,0x8f9294);
+ for(let k=0;k<6;k++)block(pt(base-sign*.14,j*9.24,k*.77),.24,.74,1.64,k%2?0x161c24:0xffb636);
  }
- block(pt(base+sign*2,0,13.97),4.7,.55,33,0x58626e);
+ block(pt(base+sign*2,0,13.97),4.7,.55,45.54,0x58626e);
  const plate=texture(1024,192,(c,w,h)=>{
  c.fillStyle='#14232d';c.fillRect(0,0,w,h);c.fillStyle='#'+color(trim).getHexString();c.fillRect(0,0,19,h);
  c.textAlign='center';c.fillStyle='#fff';c.font='bold 98px Microsoft YaHei';c.fillText(t.name+'隧道   '+len+' m',512,130)

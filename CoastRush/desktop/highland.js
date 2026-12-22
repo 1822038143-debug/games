@@ -14,13 +14,23 @@ function buildRidge(){
  return mix(mix(hash(a,b),hash(a+1,b),t),mix(hash(a,b+1),hash(a+1,b+1),t),u)
  }
  function relief(x,s){
- let rim=max(s-423,-s-955,-x-55,x-finishX-110);
+ let rim=max(s-(muchen?800:423),-s-955,-x-55,x-finishX-110);
  let f=clamp(rim/690,0,1),crag=0;
  for(let i=0,k=260;i<6;i++,k*=.487)crag+=k*(1-abs(noise((x+s*.36)/k,(s-x*.36)/k)*2-1));
+ // The timing spline ends before the paved run-off. Extend the road bed
+ // through both barriers so that distant relief cannot rise through the car.
+ const roadDistance=x<=0||x>=finishX?abs(s):nearest(x,s).d;
  let y=ground(x,s)-.29;
- if(rim>0)y+=f*(crag*1.53+16);
+ // Leave a bed beneath the shoulder strips, including the hairpin crests.
+ if(muchen&&roadDistance<31)y-=.56;
+ if(rim>0){
+  // Keep the horizon open behind the finish, framing the valley with ridges.
+  const valley=clamp((x-finishX-100)/680,0,1);
+  const rimScale=x>finishX?.11*valley+.89*clamp((abs(s)-180)/780,0,1):1;
+  y+=f*rimScale*(crag*1.53+16)
+ }
  else{
- let edge=clamp((nearest(x,s).d-24)/30,0,1);
+ let edge=clamp((roadDistance-24)/30,0,1);
  y+=edge*edge*(.4+noise(x*.021,s*.021)*7+max(0,1-abs(s+95)/205)*clamp((x-600)/440,0,1)*clamp((mergeX-120-x)/740,0,1)*(crag*.34))
  }
  return P(x,y,s)
@@ -50,14 +60,15 @@ function buildRidge(){
  }
  // Flush terrain in strips to limit the peak size of geometry buffers.
  const landMat=shaded(basic(0xffffff,{vertexColors:true}),turf);
- for(let x=-80;x<13200;x+=1660){
- grid(x,x+1660,-1000,480,10,false);
- turf.finish(landMat);mesa.finish(landMat)
+ const east=muchen?10240:13200,north=muchen?880:480;
+ for(let x=-80;x<east;x+=1660){
+ grid(x,min(x+1660,east),-1000,north,10,false);
+ turf.finish(landMat).name='ridge-ground';mesa.finish(landMat).name='ridge-ground'
  }
- for(let area of [[-1520,14640,480,1920],[-1520,14640,-2440,-1000],[-1520,-80,-1000,480],[13200,14640,-1000,480]]){
+ for(let area of [[-1520,east+1440,north,north+1440],[-1520,east+1440,-2440,-1000],[-1520,-80,-1000,north],[east,east+1440,-1000,north]]){
  grid(...area,40,true);rock.finish()
  }
- const gravel=new Batch(),grit=texture(768,768,(c,w,h)=>{
+ const gravel=new Batch(),shoulders=new Batch(),grit=texture(768,768,(c,w,h)=>{
  c.fillStyle='#af8967';c.fillRect(0,0,w,h);
  for(let i=0;i<48000;i++){
  let x=rand(0,w),z=rand(0,h),r=rand(.55,3.2);
@@ -72,7 +83,7 @@ function buildRidge(){
  }
  });
  function turnBoard(q,outside,w){
- let z=outside*(w+1.43),base=pos(q,z);
+ let z=outside*(w+(muchen?muchenRailOffset+1.1:1.43)),base=pos(q,z);
  rod(base,up(base,2.13),.066,0x303940);
  // The outside chevron faces approaching drivers and points into the bend.
  const corner=(u,y)=>pos(q,z+outside*u*.93,u*.37,1.83+y);
@@ -98,14 +109,22 @@ function buildRidge(){
  if(split||tubeAt(a.x,a.s,6))continue;
  for(let j of [-1,1]){
  if(!soil)band(j*(width-.38),j*(width-.21),lines,.096,0xffffff);
- band(j*(width-.01),j*(width+rand(.55,1.08)),gravel,.046,soil?0xb9926b:0x917665);
+ if(muchen){
+  // Thin textured gravel meets the asphalt and folds down into the soil.
+  const edge=(q,d,h)=>pos(q,j*(q.w+d),0,h);
+  for(const [lo,hi,y,z] of [[-.04,5.6,.044,.026],[5.6,9,.026,-1.6]]){
+   shoulders.quad(edge(a,lo,y),edge(a,hi,z),edge(b,hi,z),edge(b,lo,y),
+    color(snowy(a.x,a.s)?0xd7e3ed:0xe8c59e),a.l/9,b.l/9)
+  }
+ }else band(j*(width-.01),j*(width+rand(.55,1.08)),gravel,.046,soil?0xb9926b:0x917665);
  if(i%5===0){
- let u=pos(a,j*(width+.97));
+ let u=pos(a,j*(width+(muchen?muchenRailOffset:.97)));
  rod(u,up(u,1.22),.105,0xf4ede1,.085,5);
  rod(up(u,.79),up(u,1.11),.105,soil?0xff551c:0x122032,.101,5)
  }
- if(pass){
- const t=pos(a,j*(width+.79)),v=pos(b,j*(wide+.79));
+ if(muchen?hasMuchenRail(a.x,a.s):pass){
+ const rail=muchen?muchenRailOffset:.79;
+ const t=pos(a,j*(width+rail)),v=pos(b,j*(wide+rail));
  env.quad(up(t,.45),up(t,.85),up(v,.85),up(v,.45),color(0x9aa7ae));
  env.quad(up(t,.85),up(t,.94),up(v,.94),up(v,.85),color(0xfff7d4));
  if(i%2===0)rod(t,up(t,.87),.09,0x4e5861);
@@ -114,7 +133,7 @@ function buildRidge(){
  band(j*(width-.84),j*(width-.11),lines,.105,i%2?0xf43429:0xfff7eb);
  if(i%5===0)turnBoard(a,j,width)
  }
- }else if(!soil&&a.s< -65&&j===1){
+ }else if(!muchen&&!soil&&a.s< -65&&j===1){
  let t=pos(a,width+1.45),v=pos(b,wide+1.45);
  env.quad(up(t,.51),up(t,.81),up(v,.81),up(v,.51),color(0xa7afb5));
  if(i%2===0)rod(t,up(t,.84),.095,0x737d8b)
@@ -130,7 +149,16 @@ function buildRidge(){
  paving.quad(pt(x,asphaltHalf),pt(x,-asphaltHalf),pt(x+3,-asphaltHalf),pt(x+3,asphaltHalf),white,x/14,(x+3)/14)
  }
  }
- gravel.finish(shaded(basic(0xffffff,{map:grit,vertexColors:true}),lines));
+ // Show the end of the paved run-off where free-drive collision begins.
+ for(const x of [startBarrier,endBarrier]){
+  for(let j=-6;j<=6;j++){
+   const s=j*1.85;
+   block(P(x+(x<0?-.5:.5),ground(x,s)-.08,s),1,1.42,1.85,j%2?0xffcb25:0x142236)
+  }
+ }
+ const gravelMaterial=shaded(basic(0xffffff,{map:grit,vertexColors:true}),lines);
+ gravel.finish(gravelMaterial).name='gravel-surface';
+ if(muchen)shoulders.finish(gravelMaterial).name='muchen-gravel-shoulders';
  // High contrast chevrons mark the choice before the roads separate.
  for(let i of [0,1]){
  let side=i?-1:1;
@@ -140,7 +168,7 @@ function buildRidge(){
  for(let j of [-1,1])lines.quad(at(0,3),at(j*1.65,-.78),at(j*1.65,-2.46),at(0,1.24),color(trailColors[i]));
  }
  }
- const firs=new Batch(),spruce=texture(512,1024,c=>{
+ const icyFirs=new Batch(),firs=new Batch(),spruce=texture(512,1024,c=>{
  c.lineCap='round';
  function twig(x,y,u,v,w,col){
  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=w;c.stroke()
@@ -179,13 +207,14 @@ function buildRidge(){
  let q=sample(rand(0,a.len),a,(rnd()>.5?1:-1)*rand(17,103));
  let {x,s}=q;if(a.north&&(x<440||x>mergeX-30)||tubeAt(x,s,10)||nearest(x,s).d<16.9)continue;
  let base=relief(x,s);base.y-=.34;
- if(!a.north&&x<mergeX-70&&i%3===1){
+ const icy=muchen&&snowy(x,s);
+ if((!a.north||icy||muchen&&i%2)&&x<mergeX-70&&i%3===1){
  let h=rand(5,19);
  let tilt=rand(0,TAU),shade=white.clone().multiplyScalar(rand(.64,1.32));
  for(let k=0;k<3;k++){
  let t=tilt+k*TAU/6,w=h*.245,dx=P(w*cos(t),0,w*sin(t));
  let l=base.clone().sub(dx),r=base.clone().add(dx);
- firs.quad(l,r,up(r,h),up(l,h),shade)
+ (icy?icyFirs:firs).quad(l,r,up(r,h),up(l,h),shade)
  }
  if(nearest(x,s).d<20)solid(x,s,.38)
  }else{
@@ -196,11 +225,22 @@ function buildRidge(){
  }
  }
  firs.finish(basic(0xffffff,{map:spruce,vertexColors:true,alphaTest:.43}));
+ if(muchen){
+  const frosted=texture(512,1024,c=>{
+   c.drawImage(spruce.image,0,0);
+   c.globalCompositeOperation='source-atop';
+   for(let i=0;i<850;i++){
+    c.fillStyle=i%3?'#d6e5f1a6':'#f7fcffcc';
+    c.fillRect(rand(-50,512),rand(0,940),rand(17,90),rand(2,10))
+   }
+  });
+  icyFirs.finish(basic(0xffffff,{map:frosted,vertexColors:true,alphaTest:.43})).name='muchen-snow-pines'
+ }
  for(let i=0;i<9;i++)turbine(mergeX+100+137*i,-128-65*sin(i*.93));
  for(let i=0;i<6;i++)turbine(mergeX-70+233*i,215+74*sin(i));
  for(let i=0;i<43000;i++){
  let a=stages[i%2],q=sample(rand(0,a.len),a,(rnd()<.5?-1:1)*rand(12,29));
- if(tubeAt(q.x,q.s,3)||nearest(q.x,q.s).d<13.4)continue;
+ if((muchen&&snowy(q.x,q.s))||tubeAt(q.x,q.s,3)||nearest(q.x,q.s).d<13.4)continue;
  let u=relief(q.x,q.s),v=u.clone().add(P(.93,0,.37)),h=rand(.22,.86);
  wild.quad(u,v,up(v,h),up(u,h),color(i%2?0xd4bc8c:0xf7dc95))
  }
@@ -222,10 +262,10 @@ function buildRidge(){
  let o=mesh(new THREE.PlaneGeometry(25.62,4.27),basic(0xffffff,{map:panel}));
  o.position.copy(P(x,ground(x,0)+h+2.1,0));o.rotation.y=-Math.PI/2;
  }
- portal(30,'云 岭    /    起 点',0xffce25,'SKYLINE   •   RALLY     01');
+ portal(30,muchen?'沐 尘 100    /    起 点':'云 岭    /    起 点',0xffce25,muchen?'MUCHEN   •   TIME TRIAL':'SKYLINE   •   RALLY     01');
  portal(392,'↖   北线  砂石       南线  柏油   ↗',0xffcf24,'NORTH    /    GRAVEL                        SOUTH    /    TARMAC');
  portal(mergeX+58,'合 流    /    冲 刺',0x57dbef,'FINAL   SECTOR');
- portal(finishX,'终 点    /    FINISH',0xffcf24,'SKYLINE   •   RALLY');
+ portal(finishX,'终 点    /    FINISH',0xffcf24,muchen?'MUCHEN   •   100':'SKYLINE   •   RALLY');
  for(let x of [0,finishX]){
  let point=(a,b)=>P(x+a,ground(x+a,b)+.099,b);
  for(let i=-21;i<21;i++)for(let j=0;j<3;j++)

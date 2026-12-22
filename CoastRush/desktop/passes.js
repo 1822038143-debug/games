@@ -47,6 +47,10 @@ function passHeight(x,s,base){
  return base+rise
 }
 function climbAt(a,l){
+ if(muchen){
+  const x=sample(l,a).x;
+  return a.north?(x>950&&x<8700?snowPass:null):(x>600&&x<8850&&!tubeAt(x,muchenBore.s,35)?forestPass:null)
+ }
  const pass=passes[+a.north];
  return l>=pass.lo&&l<=pass.end?pass:null
 }

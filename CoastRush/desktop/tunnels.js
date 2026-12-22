@@ -50,7 +50,7 @@ function buildTunnels(){
  for(let k=1;k<cladding.uv.length;k+=12){
  let n=Math.floor(k/24);for(let u of [0,2,4,6,8,10])cladding.uv[k+u-1]+=n;
  }
- roof.finish();cladding.finish(tiles);fixtures.finish();
+ roof.finish().name=t.name+'-roof';cladding.finish(tiles).name=t.name+'-walls';fixtures.finish();
  for(let sign of [1,-1]){
  const base=sign===1?0:len;
  for(let k=0;k<20;k++){
@@ -98,10 +98,9 @@ function buildTunnels(){
 function tunnelLighting(){
  const t=tubeAt(p.x,p.s);
  let fade=t?clamp(min(p.x-t.from,t.to-p.x)/20,0,1):0;
- sunlight.intensity=2.22*(1-fade*.95);
- const hemi=scene.children.find(o=>o.isHemisphereLight);
- hemi.intensity=1.63*(1-fade*.55);
- scene.fog.color.set(0xcad8df).lerp(color(0x405267),fade);
+ sunlight.intensity=(nightMode?.7:2.22)*(1-fade*.95);
+ environmentHemisphere.intensity=(nightMode?.65:1.63)*(1-fade*.55);
+ scene.fog.color.setHex(nightMode?0x101a2b:seasons[seasonIndex].fog).lerp(color(0x405267),fade);
  scene.fog.density=.00092+.0016*fade
 }
 

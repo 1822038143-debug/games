@@ -63,7 +63,7 @@ let rivals=[];
  model.glass.opacity=.87;model.driverHead.visible=true;
  model.root.traverse(o=>{if(o.isMesh&&o.name)o.visible=true});model.far=false
  }
- rivals=roster.filter(m=>m!==player).map((model,i)=>({model,lane:[-1.8,4.8,-4.7,0][i],pace:[.88,.81,.74,.91][i]}));
+ rivals=muchen?[]:roster.filter(m=>m!==player).map((model,i)=>({model,lane:[-1.8,4.8,-4.7,0][i],pace:(rally?[.88,.81,.74,.91]:[.985,.965,.94,.91])[i]}));
  $('currentModel').textContent=activeSpec.make+' '+activeSpec.name
  }
  assignGrid();
@@ -73,6 +73,7 @@ function format(t){let ms=Math.floor(t*1000);return Math.floor(ms/60000)+':'+Str
 function tell(str,duration=1.45){$('message').textContent=str;notice=duration}
 function begin(race){
  if(rally)stageStart();
+ if(muchen)best=0;
  mode=race?'race':'free';paused=finished=false;
  time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
  p=driver(0,1.8);clearKeys();view(0,true);pose(player,p,0);
@@ -81,8 +82,8 @@ function begin(race){
  r.route=rally?stages[i%2]:main;
  r.point=sample(r.d,r.route,r.lane);pose(r.model,r.point,0)
  }
- $('overlay').hidden=true;$('mode').textContent=race?(rally?'云岭拉力':campus?'燕园竞速':'环岛竞速'):'自由驾驶';
- $('info').textContent=rally?'高原 · 南北双线':(campus?'北京大学 · 燕园':'晴湾海岸')+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
+ $('overlay').hidden=true;$('mode').textContent=race?(rally?(muchen?'单人计时':'云岭拉力'):campus?'燕园竞速':'环岛竞速'):'自由驾驶';
+ $('info').textContent=muchen?'沐尘100 · 南北双线':rally?'高原 · 南北双线':(campus?'北京大学 · 燕园':'晴湾海岸')+(race?'  /  '+(L/1000).toFixed(2)+' KM':'');
  $('race').innerHTML='';$('message').textContent='';
  $('edgeHint').hidden=true;$('prompt').hidden=race;$('flash').textContent='';
  placeGate(gates[0]);gate.visible=race||(!rally&&!campus);clearTrails();
@@ -95,14 +96,18 @@ function menu(){
  paused=true;clearKeys();$('overlay').hidden=false;
  $('title').textContent='已暂停';$('result').textContent=raceName+'个人最佳　'+(best?format(best):'暂无成绩');
  const old=Number(savedItem(previousRecordKey,0));
+ if(muchen)$('result').textContent=[0,1].map(i=>{
+  const t=Number(savedItem(lineKey(i),0));
+  return stageName(i)+'最佳　'+(t?format(t):'暂无成绩')
+ }).join('　');
  if(old)$('result').innerHTML+='<br>旧版最佳　'+format(old);
  $('resume').textContent='继续驾驶';$('resume').hidden=false;$('start').textContent=(racing()?'重新开始':'开始')+raceName;silence()
 }
 function finish(){
  finished=paused=true;clearKeys();silence();
  let rank=1+rivals.filter(r=>r.done).length,record=!best||time+penalty<best;
- if(record){best=time+penalty;try{localStorage.setItem(recordKey,best)}catch{}}
- $('title').textContent='完赛　'+rank+' / '+(rivals.length+1);
+ if(record){best=time+penalty;saveItem(muchen?lineKey(branch):recordKey,best)}
+ $('title').textContent=muchen?'沐尘100 · '+stageName(branch)+'完赛':'完赛　'+rank+' / '+(rivals.length+1);
  $('result').innerHTML='用时　'+format(time+penalty)+(record?'　新纪录！':'')+'<br>复位罚时　+'+penalty+' 秒　　个人最佳　'+format(best);
  $('overlay').hidden=false;$('resume').hidden=true;$('start').textContent='再赛一圈';if(rally)stageFinish()
 }
@@ -253,7 +258,7 @@ function hud(){
  let {l,p:rp}=near;
  let progress=rp&&l>=lower-5&&l<g.l+12?l:lower;
  let rank=1+rivals.filter(r=>rally?stageProgress(r.route,r.d)>stageProgress(main,progress):r.d>progress).length;
- $('race').innerHTML='<b>'+rank+'</b> / '+(rivals.length+1)+'　　'+format(time+penalty)+'<br>检查点　'+checkpoint+' / '+(rally&&branch<0?'待选线':gates.length)+(far&&along>0?'　·　'+Math.round(along)+' m':'');
+ $('race').innerHTML=(muchen?'计时　':'<b>'+rank+'</b> / '+(rivals.length+1)+'　　')+format(time+penalty)+'<br>检查点　'+checkpoint+' / '+(rally&&branch<0?'待选线':gates.length)+(far&&along>0?'　·　'+Math.round(along)+' m':'');
  $('edgeHint').hidden=!p.scrape||abs(p.v)<2;
  $('flash').textContent=countdown>0?Math.ceil(countdown):time<.72?'GO!':''
  }else{
@@ -268,6 +273,7 @@ let trace=[],markIndex=0;
 function clearTrails(){trace=[];markIndex=0;trailPositions.fill(0);trailAttr.needsUpdate=true}
 function effects(dt){
  if(rally)stageDust(dt);
+ if(muchen)snowEffects(dt);
  if((p.drift>.22||p.braking&&p.v>23)&&!p.grass){
  let i=0;
  for(let off of [-1.05,-.99,-.93,.93,.99,1.05]){
@@ -325,6 +331,7 @@ onkeydown=e=>{
  if(k==='Enter'&&(!racing()||paused)){begin(true);return}
  if(k==='KeyM')sound();
  if(paused)return;
+ if(k==='KeyN'){toggleDayNight();return}
  if(k==='KeyH'){changeWeather();return}
  if(k==='KeyC'){camMode=(camMode+1)%4;view(0,true)}
  if(k==='KeyR')recover();

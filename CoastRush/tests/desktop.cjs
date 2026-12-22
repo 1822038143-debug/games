@@ -1,0 +1,177 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const modules=[process.env.COASTRUSH_NODE_MODULES,__dirname,process.env.USERPROFILE&&path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules')].filter(Boolean);
+const {chromium}=require(require.resolve('playwright',{paths:modules}));
+const output=process.env.COASTRUSH_OUTPUT||path.join(require('node:os').tmpdir(),'coastrush-tests');
+fs.mkdirSync(output,{recursive:true});
+const root=path.resolve(__dirname,'..','..');
+// Intersect the actual rendered terrain, including both edges of each road.
+function checkGround(){
+ const tiles=[];
+ scene.updateMatrixWorld(true);
+ scene.traverse(o=>{
+  if(!o.isMesh||!(o.name==='ridge-ground'||o.parent.name==='ridge-ground'))return;
+  o.geometry.computeBoundingBox();
+  tiles.push(o)
+ });
+ const ray=new THREE.Raycaster(new V(),new V(0,-1,0),0,1000);
+ let samples=0,overlap=0,missing=0;
+ const runoff=[];
+ for(let x=startBarrier;x<=endBarrier;x++){
+  if(x<=0||x>=finishX)runoff.push({x,s:0,w:asphaltHalf,h:Math.PI/2})
+ }
+ for(const road of [...stages,runoff])for(let i=0;i<road.length;i+=road===runoff?1:4){
+  const q=road[i];
+  for(const offset of [-q.w,0,q.w]){
+   const at=pos(q,offset),x=at.x,z=at.z;
+   ray.ray.origin.set(x,500,z);
+   const near=tiles.filter(o=>{
+    const b=o.geometry.boundingBox;
+    return b.min.x<=x&&b.max.x>=x&&b.min.z<=z&&b.max.z>=z
+   });
+   const [hit]=ray.intersectObjects(near,false);
+   if(!hit)missing++;
+   else if(hit.point.y>=at.y)overlap++;
+   samples++
+  }
+ }
+ return {samples,overlap,missing}
+}
+
+// Steer and brake through the normal fixed-step simulation, including AI and collisions.
+function driveRace(side){
+ begin(true);
+ const road=rally?stages[side]:main;
+ let distance=0,maxError=0,stuck=0,top=0;
+ const length=road.len;
+ for(let i=0;i<step**-1*800&&!finished;i++){
+  const aim=d=>sample(d,road);
+  const speed=Math.abs(p.v);
+  const target=aim(distance+Math.min(32,10+speed*.34));
+  const angle=delta(Math.atan2(target.x-p.x,target.s-p.s)-p.h);
+  const command=clamp(angle*3.6,-1,1);
+  input.left=max(0,-command);input.right=max(0,command);
+  let limit=activeSpec.limit/3.6;
+  for(let d=0;d<190;d+=14){
+   const turn=abs(delta(aim(distance+d+21).h-aim(distance+d).h))/21;
+   limit=min(limit,sqrt(8.5/max(.0001,turn)+2*8*d))
+  }
+  input.brake=+(speed>limit+1);
+  input.gas=+(speed<limit);
+  logic(step);
+  if(countdown>0)continue;
+  // Project only onto the intended road, even just before the split.
+  let next=distance,best=Infinity;
+  for(let k=-2;k<=4;k++){
+   const d=clamp(distance+k*.5,0,length),q=aim(d);
+   const err=hypot(q.x-p.x,q.s-p.s);
+   if(err<best){best=err;next=d}
+  }
+  maxError=max(maxError,best);top=max(top,p.v*3.6);
+  if(next===distance)stuck++;else stuck=0;
+  distance=next;
+  if(stuck>5/step||best>24)break;
+ }
+ draw(0);
+ return {side,branch,finished,length,distance,maxError,top,checkpoint,gates:gates.length,time,penalty,rivals:rivals.length,
+  record:Number(savedItem(rally?lineKey(side):recordKey,0)),title:$('title').textContent}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
+ let failed=false;
+ try{
+  for(const map of process.argv.length>2?process.argv.slice(2):['muchen','rally','coast','pku']){
+   const page=await browser.newPage({viewport:{width:1280,height:800}});
+   page.setDefaultTimeout(60000);
+   const errors=[];
+   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+   page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(-700));errors.push(m.text().slice(0,100))}});
+   const shot=name=>page.screenshot({path:path.join(output,map+'-'+name+'.jpg'),quality:89});
+   try{
+    if(process.env.COASTRUSH_BUNDLE){
+     await page.goto(pathToFileURL(process.env.COASTRUSH_BUNDLE).href+'?map='+map)
+    }else{
+     await page.goto(pathToFileURL(path.join(root,'index.html')).href);
+     await page.locator('a[href$="?map='+map+'"]').click()
+    }
+    await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:50000});
+    console.log('loaded',map);
+    await shot('start');
+
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#atlas').isVisible(),true);
+    if(map==='muchen')await shot('atlas');
+    await page.keyboard.press('Escape');
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>p.v>1);
+    await page.keyboard.up('w');
+    await page.keyboard.press('r');
+    await page.keyboard.press('c');
+    assert.equal(await page.evaluate(()=>camMode),1);
+    for(let i=0;i<3;i++)await page.keyboard.press('c');
+    const wet=await page.evaluate(()=>wetUniforms.rainGloss.value);
+    await page.keyboard.press('h');
+    assert.notEqual(await page.evaluate(()=>wetUniforms.rainGloss.value),wet);
+    await page.keyboard.press('h');
+    for(const season of ['秋','冬','春','夏']){
+     await page.locator('#environment').click();
+     assert.equal(await page.locator('#environment').textContent(),season+'季 · 昼')
+    }
+    await page.keyboard.press('n');
+    assert.equal(await page.locator('#environment').textContent(),'夏季 · 夜');
+    if(map==='muchen')await shot('night');
+    await page.keyboard.press('n');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.evaluate(()=>paused&&racing()));
+    await page.locator('#resume').click();
+    assert.equal(await page.evaluate(()=>paused),false);
+    await page.evaluate(()=>begin(false));
+
+    if(map==='muchen'){
+     assert.ok(await page.evaluate(()=>['muchen-snow-pines','muchen-gravel-shoulders','gravel-surface','九曲岭-walls','九曲岭-roof'].every(n=>!!scene.getObjectByName(n))));
+     const terrain=await page.evaluate(checkGround);
+     console.log('terrain',terrain);
+     assert.ok(terrain.samples>6000&&!terrain.overlap&&!terrain.missing);
+     for(const [side,d,name] of [[0,310,'fork'],[0,5400,'bore'],[1,4600,'snow'],[1,7400,'gravel'],[0,-45,'finish'],[0,-1,'runoff']]){
+      await page.evaluate(([side,d])=>{
+       p={...driver(),...sample(d<0?stages[side].len+d:d,stages[side])};
+       if(d===-1)p.x=finishX+48;
+       view(0,true);draw(0)
+      },[side,d]);
+      await shot(name);
+      assert.equal(await page.evaluate(()=>snowFx.flakes.visible),name==='snow')
+     }
+    }
+
+    for(let car=1;car<=5;car++){
+     await page.evaluate(()=>begin(false));
+     await page.keyboard.press('g');
+     await page.keyboard.press('Digit'+car);
+     await page.keyboard.press('Enter');
+     assert.equal(await page.evaluate(()=>activeIndex),car-1);
+     for(const side of ['muchen','rally'].includes(map)?[0,1]:[0]){
+      const r=await page.evaluate(driveRace,side);
+      console.log(map,car,side,r.finished,r.checkpoint,r.time.toFixed(2),r.top.toFixed(1),r.title);
+      if(r.maxError>8||!r.finished||r.checkpoint!==r.gates-1||r.penalty||!r.record||(map==='muchen'?r.rivals!==0:r.rivals!==4)||(['muchen','rally'].includes(map)&&r.branch!==side)){failed=true;console.error(r)}
+     }
+     if(map==='muchen')assert.ok(await page.evaluate(()=>lineKey(0)!==lineKey(1)&&[0,1].every(i=>Number(savedItem(lineKey(i),0))>0)));
+    }
+    if(map==='muchen'){
+     for(const [target,button] of [['rally',/云岭拉力赛.*竞速/],['muchen',/沐尘100.*单人计时/]]){
+      await page.evaluate(()=>begin(false));
+      await page.locator('#routes').click();
+      await page.getByText(button).click();
+      await page.waitForURL('**?map='+target);
+      await page.waitForFunction(id=>typeof atlas!=='undefined'&&mapId===id&&!document.getElementById('loading'),target)
+     }
+    }
+    assert.deepEqual(errors,[]);
+   }catch(e){failed=true;console.error(map,e)}
+   finally{await page.close()}
+  }
+ }finally{await browser.close()}
+ if(failed)process.exitCode=1
+})().catch(e=>{console.error(e);process.exitCode=1});

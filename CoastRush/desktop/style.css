@@ -38,7 +38,7 @@
 #gHint{position:absolute;bottom:21%;width:65%;text-align:center;color:#bfccdf;font-size:13px;text-shadow:0 1px 4px black;pointer-events:none}
 @media(max-height:680px){.gPanel{padding:12px;top:47%}#gName{font-size:26px;margin:3px 0}#stats{margin:8px 0}#stats>div{padding:4px}#choices button{padding:8px 15px}.gTop{top:2%}#gPaint{margin:10px 0 13px}}
 
-#weather{padding:0 16px;border-radius:30px;width:auto;white-space:nowrap;font-size:14px;background:#0b1b2fc2}#weather:hover{background:#ffda2b;color:#112536}
+#environment,#weather{padding:0 16px;border-radius:30px;width:auto;white-space:nowrap;font-size:14px;background:#0b1b2fc2}#environment:hover,#weather:hover{background:#ffda2b;color:#112536}
 #choices button{transition:none}
 #view:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 47%,transparent 45%,#06101c30 120%)}
 

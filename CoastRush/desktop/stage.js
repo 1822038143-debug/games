@@ -1,5 +1,5 @@
 'use strict';
-const stageName=i=>i===1?'北线':'南线',lineKey=i=>'cr-ridge-pass-'+(i?'north':'south');
+const stageName=i=>i===1?'北线':'南线',lineKey=i=>(muchen?'muchen100-stage-v2-':'cr-ridge-pass-')+(i?'north':'south');
 let secondGate,dustCloud;
 const lineBanners=rally?trailColors.map((col,i)=>basic(0xffffff,{map:texture(128,768,(c,w,h)=>{
  c.fillStyle=col;c.fillRect(0,0,w,h);c.fillStyle='#0a1a28';c.fillRect(0,0,w,66);
@@ -18,16 +18,19 @@ function stageChoose(before){
  const g=stageGates[i][splitGate];
  if(!crosses(before,p,g))continue;
  setBranch(i);secondGate.visible=false;
- $('info').textContent='云岭 · '+stageName(i)+'  /  '+stageKm(i)+' KM';
+ if(muchen)best=Number(savedItem(lineKey(i),0));
+ $('info').textContent=(muchen?'沐尘100 · ':'云岭 · ')+stageName(i)+'  /  '+stageKm(i)+' KM';
  tell(stageName(i)+(i?'　砂石山道 · 提前制动':'　柏油公路 · 高速弯'),2);
  checkpoint++;placeGate(gates[checkpoint]);return true
  }
  return true
 }
 function stageFinish(){
- const key=lineKey(branch),pb=Number(savedItem(key,0)),t=time+penalty;
- if(!pb||t<pb)saveItem(key,t);
- $('result').innerHTML+='<br>'+stageName(branch)+'最佳　'+format(!pb||t<pb?t:pb);
+ if(!muchen){
+  const key=lineKey(branch),pb=Number(savedItem(key,0)),t=time+penalty;
+  if(!pb||t<pb)saveItem(key,t);
+  $('result').innerHTML+='<br>'+stageName(branch)+'最佳　'+format(!pb||t<pb?t:pb)
+ }
  $('start').textContent='重新出发 · 可改线'
 }
 function stageHUD(){
@@ -36,19 +39,19 @@ function stageHUD(){
  let msg='';
  if(choice&&p.x>=420)msg='穿过任一分线门';
  else if(p.x<420)msg='距分岔 '+Math.ceil(420-p.x)+' m　 /　左北右南';
- else if(p.x<mergeX)msg=(p.s>0?'北线 · 碎石岭':'南线 · 松林谷')+'　/　'+surface;
+ else if(p.x<mergeX)msg=(muchen?(p.s>0?'北线 · 雪岭':'南线 · 九连弯'):(p.s>0?'北线 · 碎石岭':'南线 · 松林谷'))+'　/　'+surface;
  else msg='风口戈壁　/　终点直道';
  const road=n.p?stages[n.p.id]:null;
  const mountain=road&&climbAt(road,n.l);
  if(mountain){
  const slope=Math.round(100*stageGrade(road,n.l));
- msg=mountain.name+'　·　'+(slope>0?'上坡 '+slope+'%':slope<0?'下坡 '+(-slope)+'%':'平坡')+'　/　海拔 '+Math.round(3180+ground(p.x,p.s))+' m'
+ msg=(muchen&&road.north&&!snowy(p.x,p.s)?'北线山道':mountain.name)+'　·　'+(slope>0?'上坡 '+slope+'%':slope<0?'下坡 '+(-slope)+'%':'平坡')+'　/　海拔 '+Math.round(3180+ground(p.x,p.s))+' m'
  }
  const bore=tubeAt(p.x,p.s);
  const approach=tunnels.find(t=>t.from>p.x&&t.from-p.x<245&&(t.route===2||t.route===(p.s>0?1:0)));
  if(racing()&&branch>=0&&n.p){
  const progress=nearest(p.x,p.s,true);
- if(progress.p)$('info').textContent='云岭 · '+stageName(branch)+'  /  '+(progress.l/1000).toFixed(2)+' / '+stageKm(branch)+' KM'
+ if(progress.p)$('info').textContent=(muchen?'沐尘100 · ':'云岭 · ')+stageName(branch)+'  /  '+(progress.l/1000).toFixed(2)+' / '+stageKm(branch)+' KM'
  }
  if(bore)msg=bore.name+'隧道　/　距出口 '+Math.ceil(bore.to-p.x)+' m';
  else if(approach)msg=approach.name+'隧道　/　前方 '+Math.ceil(approach.from-p.x)+' m';
@@ -60,7 +63,7 @@ function stageHUD(){
  cue.innerHTML='<span>↖　北线 · 砂石　'+stageKm(1)+' km</span><span>南线 · 柏油　'+stageKm(0)+' km　↗</span>';
  if(choice&&p.x>497){cue.className='';cue.textContent='错过分线门　按 R 返回岔口'}
  if(choice)$('marker').hidden=true;
- }else if(!racing()&&abs(p.v)<1){
+ }else if(!racing()&&abs(p.v)<1&&p.x<202){
  cue.className='';cue.textContent='共同发车　 /　 岔口自由选线　 /　 戈壁汇合'
  }else if(n.p){
  const arr=stages[n.p.id],d=n.l,remain=arr.len-d;
@@ -98,7 +101,7 @@ function stageDust(dt){
 }
 function setupRally(){
  let cue=document.createElement('div');cue.id='roadbook';$('hud').append(cue);
- document.title='COAST RUSH · 云岭拉力赛';
- $('go').childNodes[1].textContent=' 开始云岭拉力赛 ';
- $('start').textContent='开始云岭拉力赛'
+ document.title='COAST RUSH · '+raceName;
+ $('go').childNodes[1].textContent=' 开始'+raceName+(muchen?' 计时赛 ':' ');
+ $('start').textContent='开始'+raceName
 }

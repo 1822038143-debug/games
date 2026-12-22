@@ -6,6 +6,7 @@ let seed=3225;
 function rnd(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296}
 const rand=(a,b)=>mix(a,b,rnd());
 function ground(x,s){
+ if(muchen)return muchenHeight(x,s);
  if(rally)return ridgeHeight(x,s);
  if(campus)return 0;return 2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022)}
 function coast(s){return -32+6*sin(s*.025)+4*sin(s*.061)}
@@ -34,14 +35,16 @@ function road(coords,loop=false,width=5){
 }
 // Dimensions are game metres. Tunnel approaches use collinear control points.
 const asphaltHalf=10.8,gravelHalf=10,cityHalf=9.2,coastHalf=10.4;
-const mergeX=11650, finishX=13050;
-const tunnels=[
+const mergeX=muchen?9200:11650, finishX=muchen?9900:13050;
+// Free-drive run-off is paved beyond the timed course in both directions.
+const startBarrier=-38,endBarrier=finishX+90;
+const tunnels=muchen?[muchenBore]:[
  {name:'云杉岭',from:3770,to:4450,s:-400,route:0},
  {name:'赤石峡',from:7510,to:8220,s:220,route:1},
  {name:'风口山',from:11980,to:12540,s:0,route:2}
 ];
 const tubeAt=(x,s,pad=0)=>tunnels.find(t=>x>=t.from-pad&&x<=t.to+pad&&abs(s-t.s)<15);
-function tubeSlope(t,x){return 28*sin((t.from+t.to)*.00063)+.006*x+.019*t.s+(x-(t.from+t.to)*.5)*.007}
+function tubeSlope(t,x){if(muchen)return 4+.007*(x-t.from);return 28*sin((t.from+t.to)*.00063)+.006*x+.019*t.s+(x-(t.from+t.to)*.5)*.007}
 function gravelAt(x,s){return s>0&&x>490&&x<mergeX-70&&!tubeAt(x,s,55)}
 // Eastbound point-to-point stage. Each branch has its own arc-length coordinates.
 function ridgeHeight(x,s){
@@ -72,11 +75,11 @@ function stageRoads(){
  [9120,203],[8940,234],[8770,202],[8680,243],[8670,319],[8760,369],[8980,345],[9210,382],[9500,356],[9720,282],
  [9810,152],[9950,70],[10110,123],[10200,271],[10310,353],[10460,325],[10590,193],[10720,149],[10960,279],[11110,201],[11260,98],[11410,130],[11500,80],[11600,16]];
  return [south,north].map((path,i)=>{
- const a=road([...start,...path,...end],false,asphaltHalf);
+ const a=road(muchen?muchenPath(i):[...start,...path,...end],false,asphaltHalf);
  a.fork=420;a.merge=a.find(q=>q.x>=mergeX).l;a.north=!!i;
  for(let j=0;j<a.length;j++){
  let q=a[j],turn=abs(delta(a[min(j+10,a.length-1)].h-a[max(0,j-10)].h));
- q.gravel=!!i&&gravelAt(q.x,q.s);
+ q.gravel=!!i&&(muchen?q.l>=3000&&q.l<9800:gravelAt(q.x,q.s));
  // Flare the inside and outside shoulders through sharper turns.
  q.w=(q.gravel?gravelHalf:asphaltHalf)+(q.x>500&&q.x<mergeX-75?clamp((turn-.24)*1.65,0,1.35):0);
  }
@@ -112,7 +115,7 @@ function nearest(x,s,onlyMain=false){
  }
  return {p:point,d:sqrt(dist),l}
 }
-if(rally)preparePasses();
+if(rally&&!muchen)preparePasses();
 // Choose a locally straight section around each target distance. The common
 // start, both choice gates and the finish remain fixed.
 function gateSite(arr,d,window){
@@ -129,7 +132,7 @@ function gateSite(arr,d,window){
 const splitGate=1;
 const stageGates=stages.map(a=>{
  const lengths=[320,490];
- const count=Math.round((a.merge-490)/635);
+ const count=muchen?24:Math.round((a.merge-490)/635);
  for(let j=1;j<count;j++){
  const d=gateSite(a,mix(490,a.merge,j/count),145),q=sample(d,a);
  if(!tubeAt(q.x,q.s,28))lengths.push(d)
@@ -168,8 +171,9 @@ function driver(d=0,offset=0){return {...sample(d,main,offset),v:0,side:0,steer:
 function drive(p,input,dt,tune=activeSpec,bench=null){
  let near=bench?null:nearest(p.x,p.s),off=bench?bench==="grass":!near.p||near.d>near.p.w+.5;
  const top=tune.limit/3.6;
+ if(rally&&!bench&&(p.x<0||p.x>finishX))off=abs(p.s)>asphaltHalf+.5;
  p.grass=off;
- const gravel=p.gravel=!!(rally&&!bench&&!off&&near.p.gravel);
+ const gravel=p.gravel=!!(rally&&!bench&&!off&&near.p?.gravel);
  const loose=gravel?1/sqrt(tune.dirt):0;
  let speed=abs(p.v),steer=input.right-input.left;
  p.steer=mix(p.steer,steer,1-exp(-dt*tune.steering*(steer?6.4:10)));
@@ -209,11 +213,26 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  }
  if(campus){campusCollision(p,bump);return}
  if(rally){
- if(p.x< -38)bump(1,0,-38-p.x);
- if(p.x>finishX+90)bump(-1,0,p.x-finishX-90);
+ if(muchen&&(p.x<0||p.x>finishX)&&abs(p.s)>10)bump(0,-Math.sign(p.s),abs(p.s)-10);
+ const nose=carClearance(tune,p.h);
+ if(p.x<startBarrier+nose)bump(1,0,startBarrier+nose-p.x);
+ if(p.x>endBarrier-nose)bump(-1,0,p.x-endBarrier+nose);
  const bore=tubeAt(p.x,p.s);
- if(bore&&abs(p.s-bore.s)>10.25)bump(0,-Math.sign(p.s-bore.s),abs(p.s-bore.s)-10.25);
- if(p.s>450)bump(0,-1,p.s-450);
+ if(bore){
+  const limit=8.19*1.38-carClearance(tune,p.h-Math.PI/2);
+  if(abs(p.s-bore.s)>limit)bump(0,-Math.sign(p.s-bore.s),abs(p.s-bore.s)-limit)
+ }
+ if(muchen){
+  // Free driving includes the gravel apron. Stop at the rock face beyond it.
+  const n=nearest(p.x,p.s);
+  if(n.p&&!bore&&p.x>=0&&p.x<=finishX){
+   const road=roads[n.p.id],q=sample(n.l,road);
+   const limit=q.w+(hasMuchenRail(p.x,p.s)?muchenRailOffset:1.2)-carClearance(tune,p.h-q.h);
+   if(n.d>limit)bump((q.x-p.x)/n.d,(q.s-p.s)/n.d,n.d-limit)
+  }
+ }
+ const northLimit=muchen?790:450;
+ if(p.s>northLimit)bump(0,-1,northLimit-p.s);
  if(p.s< -935)bump(0,1,-935-p.s);
  return
  }
@@ -227,8 +246,10 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
 const step=1/120;
 
 
-// Race-only lateral contact follows the current road segment, including the
-// chosen branch. The two entry roads remain available until a split gate is crossed.
+function carClearance(spec,angle){
+ return .08+.5*(spec.width*abs(cos(angle))+spec.length*abs(sin(angle)))
+}
+// Follow either road up to the choice gate, then constrain the selected branch.
 function raceEdge(car,spec,dt){
  const near=nearest(car.x,car.s,!rally||branch>=0);
  car.scrape=max(0,(car.scrape||0)-dt);
@@ -237,8 +258,9 @@ function raceEdge(car,spec,dt){
  const cx=cos(q.h),cs=-sin(q.h),offset=(car.x-q.x)*cx+(car.s-q.s)*cs;
  const sign=Math.sign(offset),angle=delta(car.h-q.h);
  // Protect the outer front corner as the car rotates into a barrier.
- const clearance=.08+.5*(spec.width*abs(cos(angle))+spec.length*abs(sin(angle)));
- const excess=abs(offset)-(q.w-clearance);
+ const clearance=carClearance(spec,angle);
+ const apron=muchen&&hasMuchenRail(car.x,car.s)?muchenRailOffset:0;
+ const excess=abs(offset)-(q.w+apron-clearance);
  if(excess<=0)return;
  car.x-=excess*sign*cx;car.s-=excess*sign*cs;
  const lateral=sign*(car.v*sin(angle)+car.side*cos(angle));

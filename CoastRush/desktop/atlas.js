@@ -85,11 +85,11 @@ function ridgeMap(){
  for(let i=0;i<70;i++){
  c.beginPath();for(let x=0;x<=900;x+=6)c.lineTo(x,i*15+39*sin(x*.012+i*.08)+11*sin(x*.036+i*.23)+21*cos(x*.014-i*.07));c.strokeStyle='#87b49714';c.stroke()
  }
- const tx=x=>68+x*764/finishX,ty=s=>407-s*.185;
+ const tx=x=>68+x*764/finishX,ty=s=>407-s*(muchen?.158:.185);
  function label(text,x,y,size,col='#ffffff',align='center'){
  c.font='bold '+size+'px Microsoft YaHei';c.textAlign=align;c.fillStyle=col;c.fillText(text,x,y)
  }
- label('SS  01     /     SKYLINE   RALLY',47,64,23,'#ffde38','left');
+ label(muchen?'SS  02     /     MUCHEN 100':'SS  01     /     SKYLINE   RALLY',47,64,23,'#ffde38','left');
  label('路线示意图    ·    虚线为隧道',47,105,18,'#bdd1db','left');label('↑  N',818,64,24);
  function path(arr,col){
  c.beginPath();for(let v of arr)c.lineTo(tx(v.x),ty(v.s));
@@ -98,11 +98,11 @@ function ridgeMap(){
  for(let i of [0,1])path(stages[i].filter(v=>v.x>417&&v.x<mergeX+3),trailColors[i]);
  path(main.filter(v=>v.x<422),'#ffdb2e');path(main.filter(v=>v.x>mergeX-4),'#ffdb2e');
  function circle(x,y,col,r){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill()}
- for(let [v,l,h] of [[0,'起点',-40],[420,'分岔',62],[mergeX,'合流',62],[finishX,'终点',62]]){
+ for(let [v,l,h] of [[0,'起点',-40],[420,'分岔',62],[mergeX,'合流',62],[finishX,'终点',-40]]){
  circle(tx(v),407,'#0e1724',15);circle(tx(v),407,'#fff',9);label(l,tx(v),407+h,25)
  }
- label('北线    /    碎石岭',412,231,31,trailColors[1]);
- label('南线    /    松林谷',412,667,31,trailColors[0]);
+ label(muchen?'北线    /    雪山盘山路':'北线    /    碎石岭',412,231,31,trailColors[1]);
+ label(muchen?'南线    /    九连弯':'南线    /    松林谷',412,667,31,trailColors[0]);
  label('砂石弯道　 ·　'+stageKm(1)+' km',412,276,24);
  label('全程柏油　 ·　'+stageKm(0)+' km',412,708,24);
  for(let t of tunnels){
@@ -122,9 +122,13 @@ const extraRoute=document.createElement('button');
 extraRoute.id='newRoute';extraRoute.textContent=rally?'切换至晴湾海岸　↗':'云岭拉力赛　 /　南北双线　↗';
 extraRoute.onclick=()=>{location.search=rally?'?map=coast':'?map=rally'};
 $('otherRoute').before(extraRoute);
+const rallyLink=document.createElement('button');
+rallyLink.textContent=muchen?'云岭拉力赛　 /　竞速　↗':'沐尘100　 /　单人计时　↗';
+rallyLink.onclick=()=>{location.search=muchen?'?map=rally':'?map=muchen'};
+extraRoute.before(rallyLink);
 if(rally){
  let body=$('destinations').parentElement;
- body.querySelector('h2').textContent='云岭拉力赛';
- body.lastElementChild.textContent='每线经过两座隧道，长赛段成绩独立保存。';
- $('destinations').innerHTML='<div class="routeCard north">↖　北线　 /　'+stageKm(1)+' km<br><small>砂石短线 · 连续弯多，建议提前刹车。</small></div><div class="routeCard">↘　南线　 /　'+stageKm(0)+' km<br><small>柏油长线 · 路面抓地好，适合高速过弯。</small></div>'
+ body.querySelector('h2').textContent=raceName;
+ body.lastElementChild.textContent=muchen?'无 AI 单人计时，南北线成绩分别保存。':'每线经过两座隧道，长赛段成绩独立保存。';
+ $('destinations').innerHTML='<div class="routeCard north">↖　北线　 /　'+stageKm(1)+' km<br><small>'+(muchen?'雪山盘山路 · 中段砂石，注意长下坡。':'砂石短线 · 连续弯多，建议提前刹车。')+'</small></div><div class="routeCard">↘　南线　 /　'+stageKm(0)+' km<br><small>'+(muchen?'林间九连弯 · 穿越九曲岭隧道。':'柏油长线 · 路面抓地好，适合高速过弯。')+'</small></div>'
 }

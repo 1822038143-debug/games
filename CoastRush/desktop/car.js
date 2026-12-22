@@ -37,6 +37,7 @@ function flare(parent,x,y,z,col,w,h){
 }
 function pose(model,p,dt){
  let {root,shell,wheels,brakes,jets}=model;
+ if(mountain)for(const child of root.children)if(child.material===carShadow)child.visible=!p.flight;
  if(model!==player){
  let far=hypot(p.x-camera.position.x,p.s+camera.position.z)>45;
  if(far!==model.far){

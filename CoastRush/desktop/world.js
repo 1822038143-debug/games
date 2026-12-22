@@ -378,7 +378,7 @@ function landscape(){
  const soft=texture(128,128,c=>{let g=c.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'#0009');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)});
  shade.finish(basic(0x231832,{map:soft,transparent:true,depthWrite:false}));
 }
-if(!campus&&!rally)landscape();
+if(!campus&&!rally&&!mountain)landscape();
 
 
 

@@ -6,6 +6,7 @@ let seed=3225;
 function rnd(){seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296}
 const rand=(a,b)=>mix(a,b,rnd());
 function ground(x,s){
+ if(mountain)return mountainSurface(x,s);
  if(rally)return ridgeHeight(x,s);
  if(campus)return 0;return 2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022)}
 function coast(s){return -32+6*sin(s*.025)+4*sin(s*.061)}
@@ -85,10 +86,10 @@ function stageRoads(){
 }
 const stages=rally?stageRoads():[];
 let branch=-1;
-let main=rally?stages[0]:campus?road(circuit,true,cityHalf):road([[0,0],[0,52],[0,85],[18,174],[140,272],[161,388],[40,502],[4,616],[26,818],[156,952],[380,965],[570,870],[720,900],[878,810],[900,643],[750,475],[732,340],[851,148],[790,-40],[570,-110],[496,-270],[300,-330],[109,-260],[12,-154],[0,-60]],true,coastHalf);
+let main=mountain?mountainRoad():rally?stages[0]:campus?road(circuit,true,cityHalf):road([[0,0],[0,52],[0,85],[18,174],[140,272],[161,388],[40,502],[4,616],[26,818],[156,952],[380,965],[570,870],[720,900],[878,810],[900,643],[750,475],[732,340],[851,148],[790,-40],[570,-110],[496,-270],[300,-330],[109,-260],[12,-154],[0,-60]],true,coastHalf);
 let L=main.len;
 function sample(d,arr=main,offset=0){
- d=!rally&&arr===main?(d%L+L)%L:clamp(d,0,arr.len);
+ d=!mountain&&!rally&&arr===main?(d%L+L)%L:clamp(d,0,arr.len);
  let i=min(arr.length-2,Math.floor(d/arr.len*(arr.length-1)));
  while(i>0&&arr[i].l>d)i--;while(i<arr.length-2&&arr[i+1].l<d)i++;
  let p=arr[i],q=arr[i+1],t=(d-p.l)/(q.l-p.l),h=p.h+t*delta(q.h-p.h);
@@ -96,7 +97,7 @@ function sample(d,arr=main,offset=0){
 }
 if(campus){
  for(let path of [[[628,540],[625,492],[625,416],[629,360]],[[593,480],[655,481],[724,482],[787,482],[829,479]],[[629,601],[680,602],[724,597],[792,596]],[[518,413],[523,396],[555,395]],[[654,358],[640,375],[641,397],[669,429],[707,442],[741,431],[784,441],[820,449]]])road(survey(path),false,4.1);
-}else if(!rally){
+}else if(!rally&&!mountain){
 road([[157,360],[320,415],[447,329],[600,316],[730,370]]);
 road([[380,965],[325,773],[460,600],[447,329],[400,100],[559,-120]]);
 road([[0,614],[130,680],[325,773],[587,672],[890,635]]);
@@ -146,7 +147,7 @@ function stageProgress(arr,d){
  return arr.fork+3000+(d-arr.merge)/(arr.len-arr.merge)*860
 }
 const circuitGateCount=campus?9:11;
-let gates=rally?stageGates[0]:Array.from({length:circuitGateCount},(_,i)=>{
+let gates=mountain?mountainGates():rally?stageGates[0]:Array.from({length:circuitGateCount},(_,i)=>{
  const l=i===circuitGateCount-1?L:gateSite(main,(i+1)*L/circuitGateCount,campus?65:90);
  return {...sample(l),l}
 });
@@ -182,7 +183,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
  // Gravity opposes a climb and assists the descent. Leave a stopped car parked.
  let gravity=0;
- if(rally&&!bench&&abs(p.v)>.15){
+ if((rally||mountain)&&!bench&&abs(p.v)>.15){
  let fx=sin(p.h),fs=cos(p.h);
  gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5,-.2,.2)
  }
@@ -190,7 +191,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  v=Math.sign(v)*max(0,abs(v)-dt*resistance);
  if(!p.firing&&v>top)v=max(top,v-dt*5);
  p.v=clamp(v,-14,p.firing?top+14:max(top,p.v));
- let turn=(rally?1.16:campus?1.25:1)*(1-.13*loose)*tune.steering*p.steer*clamp(p.v/10,-1,1)*(1.74/(1+speed*.033))*(1+p.drift*.68*tune.slip)*(off?min(1.16,.75+.12*tune.dirt):1);
+ let turn=(mountain?1.28:rally?1.16:campus?1.25:1)*(1-.13*loose)*tune.steering*p.steer*clamp(p.v/10,-1,1)*(1.74/(1+speed*.033))*(1+p.drift*.68*tune.slip)*(off?min(1.16,.75+.12*tune.dirt):1);
  p.h+=turn*dt;
  let slip=-turn*p.v*(.085*loose+.095/tune.grip+p.drift*.28*tune.slip+(off?.09/tune.dirt:0));
  p.side=mix(p.side,clamp(slip,-speed*.67,speed*.67),1-exp(-dt*tune.grip*(1-.35*loose)*(10-6*p.drift)));
@@ -206,6 +207,16 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  for(let o of obstacles.get(key(p.x,p.s))||[]){
   let a=p.x-o.x,b=p.s-o.s,d=hypot(a,b);
   if(d<o.r+1&&d>0)bump(a/d,b/d,o.r+1-d)
+ }
+ if(mountain){
+  // Contain a car that reverses past the start or drives past the summit.
+  for(let i of [0,main.length-1]){
+   let q=main[i],sign=i?-1:1,dx=p.x-q.x,ds=p.s-q.s;
+   if(abs(dx)+abs(ds)>44)continue;
+   const u=sign*sin(q.h),v=sign*cos(q.h),over=-(dx*u+ds*v)-14;
+   if(over>0)bump(u,v,over)
+  }
+  return
  }
  if(campus){campusCollision(p,bump);return}
  if(rally){

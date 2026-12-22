@@ -56,3 +56,12 @@
 
 
 #edgeHint{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:#221507cf;border-left:4px solid #ff9d2c;color:#ffce78;font-size:16px;padding:7px 15px;letter-spacing:2px}
+
+#mountainRoute{border-left:4px solid #ffda2c;color:#ffdf51}
+#atlas>section{max-height:96vh;overflow:auto}
+#atlas .atlasBody{min-height:min-content}
+#atlas #overview{align-self:center}
+@media(max-height:800px){.atlasBody{gap:5px;padding:15px}.atlasBody button,#destinations button{padding:8px 12px}.atlasBody h2,.atlasBody p{margin:4px 0}}
+#hud.flying #map,#hud.flying #meter{display:none}
+#hud.flying #roadbook{top:auto;bottom:7%;border-color:#ffda2c}
+

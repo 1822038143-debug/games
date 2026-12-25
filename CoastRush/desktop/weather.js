@@ -37,6 +37,7 @@ function createStorm(){
 function cityShelter(q){
  const hit=cityMatch(q.x,q.s,q.lift||0);
  if(!hit)return false;
+ if(tokyo)return false;
  if(chongqing)return !hit.street&&cqTunnel(hit);
  if(!hit.street&&inCut(hit.l))return true;
  if(hit.lift<2&&abs(q.x-1520)<12&&q.s> -1490&&q.s<1470)return true;

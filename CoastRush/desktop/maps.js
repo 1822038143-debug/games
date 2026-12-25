@@ -40,6 +40,17 @@ function thirdRingHeight(x,s){
   +4*ramp(s-1700,100,350)*ramp(x+900,180,260)
 }
 
+// Tokyo's compressed night circuit includes the bay crossing and a broad urban grid.
+function tokyoNightPath(){
+ const route=[[-1280,-520],[-1350,-100],[-1320,380],[-1120,830],[-730,1120],[-230,1270],
+  [330,1300],[820,1120],[1190,760],[1380,300],[1390,-180],[1190,-610],[930,-900],
+  [420,-1120],[-120,-1100],[-620,-920],[-1030,-760]];
+ return [route]
+}
+function tokyoHeight(x,s){
+ return 1.15+1.2*Math.sin(x*.004+s*.003)
+}
+
 const stageDefaults={
  kind:'stage',halfWidth:10.8,gravelHalf:10,fork:420,split:490,recovery:359,
  branches:['south','north'],gateInterval:635
@@ -66,6 +77,9 @@ const mapConfigs=[
  {id:'chongqing',title:'重庆 · 两江夜驰',raceName:'两江环城赛',kind:'circuit',
   previousKey:'cr-cq-ring-v1',halfWidth:11.6,gateCount:19,gateWindow:85,
   height:(x,s)=>cqHeight(x,s),paths:()=>cqPaths()},
+ {id:'tokyo',title:'东京 · 湾岸夜行',raceName:'东京夜行赛',kind:'circuit',
+  previousKey:'tokyo-night-bay-v1',gateCount:24,gateWindow:85,
+  height:tokyoHeight,paths:tokyoNightPath},
  {id:'coast',title:'晴湾海岸',raceName:'环岛赛',kind:'circuit',halfWidth:10.4,
   previousKey:'coastrush-best',gateCount:11,gateWindow:90,
   height:(x,s)=>2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022),
@@ -90,6 +104,6 @@ const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
 const recordKey=activeMap.recordKey??(previousRecordKey+'-wide');
 const mountain=activeMap.kind==='climb';
-const beijing=mapId==='beijing',chongqing=mapId==='chongqing',cityMode=beijing||chongqing;
-const cityPrefix=chongqing?'cr-cq-':'cr-bj-',cityName=chongqing?'重庆':'北京';
+const beijing=mapId==='beijing',chongqing=mapId==='chongqing',tokyo=mapId==='tokyo',cityMode=beijing||chongqing||tokyo;
+const cityPrefix=chongqing?'cr-cq-':tokyo?'cr-tk-':'cr-bj-',cityName=chongqing?'重庆':tokyo?'东京':'北京';
 const rally=activeMap.kind==='stage',campus=mapId==='pku',muchen=mapId==='muchen';

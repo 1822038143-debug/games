@@ -177,6 +177,7 @@ function driveRace(side){
      console.log('clearance',clearance);
      assert.ok(clearance.tested>10000&&!clearance.hits.length);
     }
+    if(process.env.COASTRUSH_GEOMETRY_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     if(map==='chongqing'){
      assert.ok(await page.evaluate(()=>nightMode&&cityWeather===2&&traffic.length===96));
      await page.keyboard.press('n')

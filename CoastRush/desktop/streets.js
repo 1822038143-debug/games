@@ -12,6 +12,7 @@ function cityReserved(x,s,r){
 }
 function streetOpening(a,j){
  if(!nearJunction(a,110))return false;
+ if(tokyo&&junctions.some(q=>(q.a===a.street||q.b===a.street)&&hypot(q.x-a.x,q.s-a.s)<34))return true;
  const b=pos(a,j*a.w,1.5),q=cityMatch(b.x,-b.z,a.lift,a.street);
  if(!q||q.edge>2.7)return false;
  const road=avenues[q.street];
@@ -39,11 +40,11 @@ function buildStreets(ctx){
  // Tapered barriers terminate outside the crossing envelope. Grade-separated
  // routes retain their rails and have solid undersides, even over a junction.
  for(const road of avenues.slice(1)){
-  const id=road.street,bridge=chongqing||id>=7,ramp=id>=8;
+  const id=road.street,bridge=chongqing||id>=7||tokyo&&id===5,ramp=id>=8;
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=a.next,w=a.w,y=.062+id*.003;
    const band=(batch,x,z,h,c,u=0,v=1)=>batch.quad(pos(a,x,0,h),pos(a,z,0,h),pos(b,z,0,h),pos(b,x,0,h),color(c),a.l/14,b.l/14,u,v);
-   const open=nearJunction(a,21);
+   const open=nearJunction(a,tokyo?50:21);
    for(let k=0;k<4;k++)band(paving,w*(k*.5-1),w*(k*.5-.5),y,0xffffff,k/4,(k+1)/4);
    if(!open){
     if(!ramp)for(const z of [-.17,.17])band(lines,z-.065,z+.065,.113,0xffbb57);
@@ -80,7 +81,7 @@ function buildStreets(ctx){
       rod(p,up(p,3.24),.055,0x7794b3,.055,4)
      }
     }
-    if(i%12===0&&!nearJunction(a,65)){
+    if(i%12===0&&!nearJunction(a,tokyo?260:65)){
      const base=pos(a,j*(w+.15)),end=pos(a,j*(w-2.35),0,9.4);
      rod(base,up(base,9),.115,0x4b5771,.087,5);
      rod(up(base,9),end,.083,0x97acc0,.068,4);
@@ -116,6 +117,19 @@ function buildStreets(ctx){
   }
  }
  if(chongqing){cqSigns(arrowBoard);return}
+ if(tokyo){
+  for(const [id,d,back,name,en] of [
+   [1,110,false,'新宿 ↑　中央通り','SHINJUKU / CENTRAL AVE'],
+   [2,780,false,'上野 ↑　浅草 →','UENO / ASAKUSA'],
+   [3,720,false,'皇居外苑　東京駅 →','IMPERIAL PALACE / TOKYO STATION'],
+   [5,avenues[5].len*.22,false,'芝浦 ↑　台場 →','RAINBOW BRIDGE / ODAIBA'],
+   [6,avenues[6].len*.45,false,'台場　湾岸線 →','ODAIBA / BAY SHORE']
+  ]){
+   const q=sample(d,avenues[id]);if(back)q.h+=Math.PI;
+   if(!nearJunction(q,40))arrowBoard(q,name,en,id===5?0x12427e:0x075557)
+  }
+  return
+ }
  for(const [id,d,back,name,en] of [
   [0,203,0,'← 长安街   ↑ 东三环','GUOMAO   /   CHANG’AN AVE'],
   [0,4244,0,'↑ 北三环   奥体 →','OLYMPIC PARK'],

@@ -76,7 +76,7 @@ function sample(d,arr=main,offset=0){
  let i=min(arr.length-2,Math.floor(d/arr.len*(arr.length-1)));
  while(i>0&&arr[i].l>d)i--;while(i<arr.length-2&&arr[i+1].l<d)i++;
  let p=arr[i],q=arr[i+1],t=(d-p.l)/(q.l-p.l),h=p.h+t*delta(q.h-p.h);
- return {x:mix(p.x,q.x,t)+cos(h)*offset,s:mix(p.s,q.s,t)-sin(h)*offset,h,l:d,w:mix(p.w,q.w,t),...(beijing&&p.street!=null?roadMeta(p,q,t):{})}
+ return {x:mix(p.x,q.x,t)+cos(h)*offset,s:mix(p.s,q.s,t)-sin(h)*offset,h,l:d,w:mix(p.w,q.w,t),...(cityMode&&p.street!=null?roadMeta(p,q,t):{})}
 }
 function nearest(x,s,onlyMain=false){
  let dist=Infinity,point=null,l=0;
@@ -143,11 +143,11 @@ function solid(x,s,r){
 }
 function driver(d=0,offset=0){return {...sample(d,main,offset),v:0,side:0,steer:0,drift:0,boost:1,firing:false,grass:false}}
 function drive(p,input,dt,tune=activeSpec,bench=null){
- const grip=beijing&&!bench&&typeof cityGrip!=='undefined'?cityGrip:1;
+ const grip=cityMode&&!bench&&typeof cityGrip!=='undefined'?cityGrip:1;
  let near=bench?null:nearest(p.x,p.s),off=bench?bench==="grass":!near.p||near.d>near.p.w+.5;
  const top=tune.limit/3.6;
  if(rally&&!bench&&(p.x<0||p.x>finishX))off=abs(p.s)>asphaltHalf+.5;
- if(beijing&&!bench)off=false;
+ if(cityMode&&!bench)off=false;
  p.grass=off;
  const gravel=p.gravel=!!(rally&&!bench&&!off&&near.p?.gravel);
  const loose=gravel?1/sqrt(tune.dirt):0;
@@ -175,7 +175,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
  // Gravity opposes a climb and assists the descent. Leave a stopped car parked.
  let gravity=0;
- if((rally||beijing||mountain)&&!bench&&abs(p.v)>.15){
+ if((rally||cityMode||mountain)&&!bench&&abs(p.v)>.15){
  let fx=sin(p.h),fs=cos(p.h);
  gravity=9.81*clamp((ground(p.x+fx,p.s+fs)-ground(p.x-fx,p.s-fs))*.5+(p.rise||0)*cos(p.h-(p.axis||0)),-.2,.2)
  }
@@ -201,7 +201,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
   let a=p.x-o.x,b=p.s-o.s,d=hypot(a,b);
   if(d<o.r+1&&d>0)bump(a/d,b/d,o.r+1-d)
  }
- if(beijing){
+ if(cityMode){
   cityContact(p,tune,bump)
   return
  }
@@ -255,7 +255,7 @@ function carClearance(spec,angle){
 }
 // Follow either road up to the choice gate, then constrain the selected branch.
 function raceEdge(car,spec,dt){
- if(beijing)return;
+ if(cityMode)return;
  const near=nearest(car.x,car.s,!rally||branch>=0);
  car.scrape=max(0,(car.scrape||0)-dt);
  if(!near.p)return;

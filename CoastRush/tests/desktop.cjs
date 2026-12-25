@@ -47,7 +47,7 @@ function checkGround(){
     const v=((z-a.z)*(b.x-a.x)-(x-a.x)*(b.z-a.z))/area;
     if(u<-.00001||v<-.00001||u+v>1.00001)continue;
     const y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
-    if(beijing&&abs(y-expected)>1.4)continue;
+    if(cityMode&&abs(y-expected)>1.4)continue;
     if(bed)terrain=max(terrain,y);else road=max(road,y)
    }
    const gap=road-terrain;
@@ -57,7 +57,7 @@ function checkGround(){
    samples++
   }
  }
- (beijing?avenues:roads).forEach((road,id)=>{
+ (cityMode?avenues:roads).forEach((road,id)=>{
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=road[i+1];
    inspect(sample((a.l+b.l)/2,road),id)
@@ -71,12 +71,12 @@ function checkGround(){
 // Test the visible structure triangles against the drivable corridor, including
 // overhead decks and vertical surfaces missed by downward pavement samples.
 function checkClearance(){
- const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:['urban-trees','grade-separations','beijing-skyline','piers-and-streetlights','ring-barriers'];
+ const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:[...(chongqing?['city-lights','terrain']:['urban-trees']),'grade-separations',mapId+'-skyline','piers-and-streetlights','ring-barriers'];
  const boxes=new Map();
- for(const road of (beijing?avenues:roads))for(let d=0;d<road.len;d+=2){
+ for(const road of (cityMode?avenues:roads))for(let d=0;d<road.len;d+=2){
   const q=sample(d,road),keyName=key(q.x,q.s);
   if(!boxes.has(keyName))boxes.set(keyName,[]);
-  boxes.get(keyName).push({q,y:beijing?deckY(q):ground(q.x,q.s),c:cos(q.h),s:sin(q.h)})
+  boxes.get(keyName).push({q,y:cityMode?deckY(q):ground(q.x,q.s),c:cos(q.h),s:sin(q.h)})
  }
  const zone=new THREE.Box3(new V(-11,.13,-1.04),new V(11,5.5,1.04));
  const tri=new THREE.Triangle(),hits=[];
@@ -96,7 +96,7 @@ function checkClearance(){
      [tri.a,tri.b,tri.c][k].set(dx*c-ds*s,v.y-y,dx*s+ds*c)
     }
     tested++;
-    if(beijing){zone.max.x=q.w-.64;zone.min.x=-zone.max.x}
+    if(cityMode){zone.max.x=q.w-.64;zone.min.x=-zone.max.x}
     if(zone.intersectsTriangle(tri)&&hits.length<80&&!hits.some(b=>b.name===name&&b.id===q.street&&abs(b.d-q.l)<22))hits.push({name,id:q.street,d:Math.round(q.l),x:Math.round(q.x),s:Math.round(q.s)})
    }
   }
@@ -151,7 +151,7 @@ function driveRace(side){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
  let failed=false;
  try{
-  for(const map of process.argv.length>2?process.argv.slice(2):['muchen','rally','coast','pku','beijing']){
+  for(const map of process.argv.length>2?process.argv.slice(2):['muchen','rally','coast','pku','beijing','chongqing']){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
    page.setDefaultTimeout(60000);
    const errors=[];
@@ -172,10 +172,14 @@ function driveRace(side){
     assert.ok(terrain.samples>1000&&!terrain.overlap&&!terrain.missing);
     if(process.env.COASTRUSH_TERRAIN_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     await shot('start');
-    if(['beijing','muchen','rally'].includes(map)){
+    if(['beijing','chongqing','muchen','rally'].includes(map)){
      const clearance=await page.evaluate(checkClearance);
      console.log('clearance',clearance);
      assert.ok(clearance.tested>10000&&!clearance.hits.length);
+    }
+    if(map==='chongqing'){
+     assert.ok(await page.evaluate(()=>nightMode&&cityWeather===2&&traffic.length===96));
+     await page.keyboard.press('n')
     }
     if(map==='beijing'){
      assert.ok(await page.evaluate(()=>nightMode&&wetUniforms.rainGloss.value===1&&traffic.some(a=>a.root.visible)));
@@ -215,7 +219,7 @@ function driveRace(side){
     await page.keyboard.press('h');
     assert.notEqual(await page.evaluate(()=>wetUniforms.rainGloss.value),wet);
     await page.keyboard.press('h');
-    if(map==='beijing')await page.evaluate(()=>setCityWeather(0));
+    if(['beijing','chongqing'].includes(map))await page.evaluate(()=>setCityWeather(0));
     for(const season of ['秋','冬','春','夏']){
      await page.locator('#environment').click();
      assert.equal(await page.locator('#environment').textContent(),season+'季 · 昼')

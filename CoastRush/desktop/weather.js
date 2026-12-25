@@ -7,10 +7,10 @@ function setCityWeather(n,persist=true){
  cityWeather=n;nightMode=n!==0;
  cityGrip=[1,1,.90,.76][n];
  wetUniforms.rainGloss.value=+(n>=2);
- scene.fog.density=n===3?.00465:.00142;
+ scene.fog.density=n===3?.00465:chongqing?.00083:.00142;
  applyEnvironment();
  if(persist){
-  saveItem('cr-bj-sky',n);saveItem('cr-bj-weather',+(n>=2))
+  saveItem(cityPrefix+'sky',n);saveItem(cityPrefix+'weather',+(n>=2))
  }
  document.getElementById('weather').textContent=weatherNames[n]+'　H';
  flashAt=typeof time==='number'?time+7:7;echoAt=Infinity;
@@ -37,6 +37,7 @@ function createStorm(){
 function cityShelter(q){
  const hit=cityMatch(q.x,q.s,q.lift||0);
  if(!hit)return false;
+ if(chongqing)return !hit.street&&cqTunnel(hit);
  if(!hit.street&&inCut(hit.l))return true;
  if(hit.lift<2&&abs(q.x-1520)<12&&q.s> -1490&&q.s<1470)return true;
  if(!hit.street)return cityBridgeSites.some(d=>{

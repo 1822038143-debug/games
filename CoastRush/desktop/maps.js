@@ -63,6 +63,9 @@ const mapConfigs=[
  {id:'beijing',title:'北京 · 深夜三环',raceName:'三环竞速',kind:'circuit',
   previousKey:'beijing-third-ring-v1',halfWidth:11.6,gateCount:24,gateWindow:85,
   height:thirdRingHeight,paths:thirdRingPath},
+ {id:'chongqing',title:'重庆 · 两江夜驰',raceName:'两江环城赛',kind:'circuit',
+  previousKey:'cr-cq-ring-v1',halfWidth:11.6,gateCount:19,gateWindow:85,
+  height:(x,s)=>cqHeight(x,s),paths:()=>cqPaths()},
  {id:'coast',title:'晴湾海岸',raceName:'环岛赛',kind:'circuit',halfWidth:10.4,
   previousKey:'coastrush-best',gateCount:11,gateWindow:90,
   height:(x,s)=>2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022),
@@ -87,5 +90,6 @@ const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
 const recordKey=activeMap.recordKey??(previousRecordKey+'-wide');
 const mountain=activeMap.kind==='climb';
-const beijing=mapId==='beijing';
+const beijing=mapId==='beijing',chongqing=mapId==='chongqing',cityMode=beijing||chongqing;
+const cityPrefix=chongqing?'cr-cq-':'cr-bj-',cityName=chongqing?'重庆':'北京';
 const rally=activeMap.kind==='stage',campus=mapId==='pku',muchen=mapId==='muchen';

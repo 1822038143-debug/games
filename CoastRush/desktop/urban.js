@@ -1,6 +1,6 @@
 'use strict';
 // Metres east / north. The original loop stays main so its timing gates never move.
-const avenues=[],junctions=[],urbanIndex=new Map(),cityEvents=[],ringGates=beijing?gates:null;
+const avenues=[],junctions=[],urbanIndex=new Map(),cityEvents=[],ringGates=cityMode?gates:null;
 let cityEvent=0,cityGrip=1,cityWeather=2,cityDensity=1,citySignals=[],cityDeck,reverseRing,cityLinks=[];
 const urbanCell=(x,s)=>Math.floor(x/48)*8192+Math.floor(s/48);
 function deckY(q,x=q.x,s=q.s){
@@ -156,21 +156,24 @@ function buildEvents(){
  const express=[[1,G,J(1,8)],[8,J(1,8),J(7,8)],[7,J(7,8),N],[0,N,D,-1],[7,D,J(7,8)]];
  const storm=[[1,G,J(1,4)],[4,J(1,4),J(2,4)],[2,J(2,4),B],[0,B,F,-1],[3,F,J(3,6)],[6,J(3,6),X]];
  const tour=[[0,0,J(5,0,1)],[5,J(5,0,1),J(2,5)],[2,J(2,5),J(2,9)],[9,J(2,9),J(7,9)],[7,J(7,9),D],[0,D,F],[3,F,J(3,4)],[4,J(3,4),V2],[0,V2,V],[4,V,J(1,4)],[1,J(1,4),J(1,6)],[6,J(1,6),O],[6,O,A],[0,A,B,-1],[2,B,J(2,5)],[5,J(2,5),J(1,5)],[1,J(1,5),G]];
- cityEvents.push({name:'三环竞速',route:main,gates:ringGates,key:recordKey});
- for(const [name,legs] of [['长安街冲刺',[[1,65,avenues[1].len-45]]],['CBD 夜战',loop],['高架极速',express],['暴雨穿城',storm],['北京全境耐力赛',tour]]){
-  const route=itinerary(legs),sites=[];
-  for(let d=320;d<route.len-140;d+=370)if(route.turns.every(t=>abs(t.l-d)>112))sites.push(d);
-  for(const t of route.turns)if(t.l+73<route.len-50)sites.push(t.l+73);
-  sites.push(route.len);
-  const gs=sites.sort((a,b)=>a-b).filter((d,i,a)=>!i||d-a[i-1]>30||d===route.len).map(d=>sample(d,route));
-  cityEvents.push({name,route,gates:gs,key:'cr-bj-event-'+cityEvents.length})
- }
- reverseRing=itinerary([[0,0,L/2,-1],[0,L/2,0,-1]]);
  const loops=[loop,[[1,J(1,4),J(1,5)],[5,J(1,5),J(2,5)],[2,J(2,5),J(2,4)],[4,J(2,4),J(1,4)]],
  [[3,J(3,4),J(3,6)],[6,J(3,6),J(1,6)],[1,J(1,6),J(1,4)],[4,J(1,4),J(3,4)]],
  [[7,D,N],[0,N,B,-1],[2,B,J(2,5)],[5,J(2,5),J(3,5)],[3,J(3,5),F],[0,F,D,-1]],
  [[1,G,J(1,8)],[8,J(1,8),J(7,8)],[7,J(7,8),N],[0,N,G,-1]],
  [[2,J(2,5),J(2,9)],[9,J(2,9),J(7,9)],[7,J(7,9),D],[0,D,F],[3,F,J(3,5)],[5,J(3,5),J(2,5)]]];
+ setupCityEvents([['长安街冲刺',[[1,65,avenues[1].len-45]]],['CBD 夜战',loop],['高架极速',express],['暴雨穿城',storm],['北京全境耐力赛',tour]],loops)
+}
+function setupCityEvents(names,loops){
+ cityEvents.push({name:raceName,route:main,gates:ringGates,key:recordKey});
+ for(const [name,legs] of names){
+  const route=itinerary(legs),sites=[];
+  for(let d=320;d<route.len-140;d+=370)if(route.turns.every(t=>abs(t.l-d)>112))sites.push(d);
+  for(const t of route.turns)if(t.l+73<route.len-50)sites.push(t.l+73);
+  sites.push(route.len);
+  const gs=sites.sort((a,b)=>a-b).filter((d,i,a)=>!i||d-a[i-1]>30||d===route.len).map(d=>sample(d,route));
+  cityEvents.push({name,route,gates:gs,key:cityPrefix+'event-'+cityEvents.length})
+ }
+ reverseRing=itinerary([[0,0,L/2,-1],[0,L/2,0,-1]]);
  // Close each loop in a straight section, rounding the last corner like all other turns.
  function trafficLoop(legs){
   const [[id,start,end,dir=1],...rest]=legs,road=avenues[id];
@@ -183,7 +186,7 @@ function buildEvents(){
   cityLinks.push(trafficLoop(legs.slice().reverse().map(([id,a,b,dir=1])=>[id,b,a,-dir])))
  }
 }
-if(beijing){buildNetwork();buildEvents()}
+if(chongqing)buildChongqingNetwork();else if(beijing){buildNetwork();buildEvents()}
 
 function cityProgress(){
  if(!cityEvent)return nearest(p.x,p.s,true);

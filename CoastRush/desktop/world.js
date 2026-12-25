@@ -42,7 +42,7 @@ sky.renderOrder=mapId==='rally'?100:-100;
 const P=(x,y,s)=>new V(x,y,-s);
 const pos=(p,z=0,d=0,y=0)=>{
  let x=p.x+cos(p.h)*z+sin(p.h)*d,s=p.s-sin(p.h)*z+cos(p.h)*d;
- return P(x,(beijing?deckY(p,x,s):ground(x,s))+y,s)
+ return P(x,(cityMode?deckY(p,x,s):ground(x,s))+y,s)
 };
 // Keep the skyline. Reject distant tiles of small static details in the
 // main view, the road mirror and all six reflection faces together.
@@ -91,9 +91,9 @@ if(this.xyz.length>45000){
    geo.setAttribute(key,new THREE.BufferAttribute(dst,size))
   }
   const tile=mesh(geo,mat,group);
-  if(rally||beijing){
+  if(rally||cityMode){
    tile.matrixAutoUpdate=false;
-   if(beijing)limitDetail(tile,mat.userData.detailRange||1350);
+   if(cityMode)limitDetail(tile,mat.userData.detailRange||1350);
    else if(mat.userData.detailRange)limitDetail(tile,mat.userData.detailRange);
    else if(this===wild)limitDetail(tile,340);
    else if(this===env||this===lines)limitDetail(tile,1030);
@@ -239,7 +239,7 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  #endif
  #ifdef ROAD
  vec2 tile=vMapUv*3.5;
-${beijing?' tile.y*= '+(Math.round(L/4)/(L/4)).toFixed(9)+';':''}
+${cityMode?' tile.y*= '+(Math.round(L/4)/(L/4)).toFixed(9)+';':''}
  vec3 nor=texture2D(roadN,tile).rgb*2.-1.;
  vec3 asphaltCol=texture2D(map,tile).rgb;
  vec3 eye=normalize(cameraPosition-wp);

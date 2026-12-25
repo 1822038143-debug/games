@@ -1,7 +1,7 @@
 'use strict';
 const nearJunction=(a,r)=>junctions.some(j=>abs(j.x-a.x)<r&&abs(j.s-a.s)<r);
 function cityReserved(x,s,r){
- if(abs(x)<580&&s>1840||abs(x)<580&&s> -950&&s<1400||x>1860&&s> -675&&s<300)return true;
+ if(!chongqing&&(abs(x)<580&&s>1840||abs(x)<580&&s> -950&&s<1400||x>1860&&s> -675&&s<300))return true;
  const n=Math.ceil((r+18)/48);
  for(let i=-n;i<=n;i++)for(let k=-n;k<=n;k++){
   for(const q of urbanIndex.get(urbanCell(x+48*i,s+48*k))||[]){
@@ -39,7 +39,7 @@ function buildStreets(ctx){
  // Tapered barriers terminate outside the crossing envelope. Grade-separated
  // routes retain their rails and have solid undersides, even over a junction.
  for(const road of avenues.slice(1)){
-  const id=road.street,bridge=id>=7,ramp=id>=8;
+  const id=road.street,bridge=chongqing||id>=7,ramp=id>=8;
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=a.next,w=a.w,y=.062+id*.003;
    const band=(batch,x,z,h,c,u=0,v=1)=>batch.quad(pos(a,x,0,h),pos(a,z,0,h),pos(b,z,0,h),pos(b,x,0,h),color(c),a.l/14,b.l/14,u,v);
@@ -51,7 +51,7 @@ function buildStreets(ctx){
    }
    if(bridge){
     band(concrete,-w,w,-1.36,0x263244);
-    if(i%13===0&&a.lift>3.5&&!nearJunction(a,72)){
+    if(!chongqing&&i%13===0&&a.lift>3.5&&!nearJunction(a,72)){
      const q=cityMatch(a.x,a.s,0,id);
      if(!q||q.edge>8){
       block(up(pos(a),-a.lift-15),3.3,a.lift+13.5,3.25,0x47516a,a.h);
@@ -115,6 +115,7 @@ function buildStreets(ctx){
    }
   }
  }
+ if(chongqing){cqSigns(arrowBoard);return}
  for(const [id,d,back,name,en] of [
   [0,203,0,'← 长安街   ↑ 东三环','GUOMAO   /   CHANG’AN AVE'],
   [0,4244,0,'↑ 北三环   奥体 →','OLYMPIC PARK'],

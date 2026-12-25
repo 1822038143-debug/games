@@ -19,7 +19,7 @@ function citySurface(material){
    float station=vMapUv.y*14.;
    float side=abs(vMapUv.x-.5)*2.;
    float lit=pow(.5+.5*cos(station*${(TAU*Math.round(L/36)/L).toFixed(9)}),3.)*(.22+.78*side);
-   float cut=smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station));
+   float cut=${chongqing?'(1.-smoothstep(190.,207.,abs(wp.z)))*(1.-smoothstep(12.,15.,abs(wp.x)))':'smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station))'};
    vec2 r=wp.xz-cityHead.xy;
    float f=dot(r,cityHead.zw);
    float lateral=abs(dot(r,vec2(cityHead.w,-cityHead.z)));
@@ -43,7 +43,7 @@ function citySurface(material){
  };
  return material
 }
-function buildBeijing(){
+function buildCity(){
  scene.fog=new THREE.FogExp2(0x9cabbb,.00142);
  sky.material.uniforms.cityLight=cityLight;
  sky.material.fragmentShader='uniform float cityLight;\n'+sky.material.fragmentShader.replace('#include <colorspace_fragment>',`
@@ -79,7 +79,7 @@ function buildBeijing(){
   band(turf,-14,14,-.54,0x1a2233);
   for(let j=0;j<4;j++)band(paving,w*(j/2-1),w*((j+1)/2-1),.062,0xffffff,j/4,(j+1)/4);
   if(i%4===0)for(const z of [-8,-4,0,4,8])band(lines,z-.078,z+.078,.092,0xc8d7ef);
-  const tunnel=inCut(a.l);
+  const tunnel=chongqing?cqTunnel(a):inCut(a.l);
   for(const j of [-1,1]){
    if(streetOpening(a,j))continue;
    band(lines,j*11,j*11.17,.098,j===-1?0xffb441:0xf3faff);
@@ -105,9 +105,9 @@ function buildBeijing(){
     band(concrete,j*6.35,j*6.73,7.28,0x111322);
     band(light,j*7.4,j*7.48,7.24,0xffb66b)
    }
-   if(!inCut(a.l-3)||!inCut(b.l))trim(concrete,pos(a,-12),pos(a,12),7.36,9.4,0x495167)
+   if(chongqing?(!cqTunnel(main[i-1])||!cqTunnel(b)):(!inCut(a.l-3)||!inCut(b.l)))trim(concrete,pos(a,-12),pos(a,12),7.36,9.4,0x495167)
   }
-  if(ground(a.x,a.s)>5&&i%12===0&&!nearJunction(a,32))block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
+  if(!chongqing&&ground(a.x,a.s)>5&&i%12===0&&!nearJunction(a,32))block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
  }
  // Vertical city facades. Different window rhythms share a single atlas.
  const glass=texture(1024,1024,(c,w,h)=>{
@@ -154,6 +154,8 @@ function buildBeijing(){
   }
   if(h>85)rod(low[0],up(low[0],1.5),.65,0xff353e,.5,4,light)
  }
+ const ctx={walls,light,concrete,windows,trim,lamp,tower,facade,glow};
+ if(chongqing)buildCQWorld(ctx);else{
  // Guomao towers, a waisted crown and the cantilevered TV headquarters.
  tower(2400,-54,84,82,243,0xb4c7d8,0xffd293,true);
  tower(2070,-145,64,62,171,0xb4d6ff,0x4ae5ff);
@@ -292,10 +294,11 @@ function buildBeijing(){
   o.position.copy(pos(q,0,-.44,8.5));o.rotation.y=-q.h;
  }
  districts.forEach(([l,title,en],i)=>signs((l+L-245)%L,title,en,i));
- buildStreets({walls,light,concrete,windows,trim,lamp,tower,facade,glow});
+ }
+ buildStreets(ctx);
  // Base of the city below the open cut, never at bridge height.
  const floor=mesh(new THREE.PlaneGeometry(8000,8000),basic(0x141b28));
- floor.rotation.x=-Math.PI/2;floor.position.y=-12;floor.material.userData.flat=true;
+ floor.rotation.x=-Math.PI/2;floor.position.y=chongqing?-85:-12;floor.material.userData.flat=true;
  function finish(batch,material,name,range=1200){
   material.userData.detailRange=range;
   batch.finish(material).name=name
@@ -317,7 +320,7 @@ function buildBeijing(){
   for(let y=40;y<h;y+=98)for(let x of [16,496])c.fillRect(x,y,4,4)
  });
  finish(walls,basic(0xffffff,{map:panel,vertexColors:true}),'ring-barriers');
- finish(windows,basic(0xffffff,{map:glass,vertexColors:true}),'beijing-skyline',1820);
+ finish(windows,basic(0xffffff,{map:glass,vertexColors:true}),mapId+'-skyline',1820);
  finish(concrete,vertex(),'grade-separations');
  finish(env,vertex(),'piers-and-streetlights');
  finish(light,basic(0xffffff,{vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'city-lights');
@@ -427,6 +430,7 @@ function cityFrame(){
  cityHead.value.set(p.x,-p.s,sin(p.h),-cos(p.h));
  const q=cityMatch(p.x,p.s,p.lift||0),id=q?.street||0;
  let name=avenues[id].title;
+ if(chongqing)name=cqRegion(q||p);else{
  if(!id){
   const d=((q?.l||0)+190)%L;
   for(const [at,title] of districts)if(d>=at)name=title
@@ -434,6 +438,7 @@ function cityFrame(){
  if(id===6&&p.s>1880)name='奥林匹克公园';
  if(id===1&&abs(p.x)<330)name='天安门 · 长安街';
  if(id===7&&p.lift>1)name+='  +'+Math.round(p.lift)+' m';
+ }
  if(racing()&&cityEvent){
   const route=cityEvents[cityEvent].route,near=cityProgress();
   const cue=route.turns.find(t=>t.l>near.l-12&&t.l<near.l+325);
@@ -449,4 +454,4 @@ function cityFrame(){
   root.rotation.x=atan2(pos(q,0,2).y-pos(q,0,-2).y,4)
  }
 }
-if(beijing)buildBeijing();
+if(cityMode)buildCity();

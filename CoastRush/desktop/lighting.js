@@ -73,7 +73,7 @@ const lacquer=`
 // Normal and height variation on the asphalt break up the reflected image.
 const roadMirror=new THREE.PerspectiveCamera(),roadVP=new THREE.Matrix4();
 const mirrorBuffer=new THREE.WebGLRenderTarget(864,486,{minFilter:THREE.LinearFilter});
-const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(beijing?'cr-bj-weather':mountain?'cr-mountain-weather':rally?'cr-rally-weather':'cr-weather',(mountain||rally)?'0':'1'))}};
+const wetUniforms={roadView:{value:roadVP},wetFilm:{value:mirrorBuffer.texture},rainGloss:{value:Number(savedItem(cityMode?cityPrefix+'weather':mountain?'cr-mountain-weather':rally?'cr-rally-weather':'cr-weather',(mountain||rally)?'0':'1'))}};
 const mirrorShader=`
  uniform sampler2D wetFilm;
  uniform mat4 roadView;
@@ -94,10 +94,10 @@ const mirrorShader=`
 let wetFirst=true;
 function updatePavement(){
  if(!wetUniforms.rainGloss.value)return;
- if(!beijing&&!wetFirst&&!racing()&&abs(p.v)<.015&&!glance&&!input.lookLeft&&!input.lookRight&&roadMirror.userData.h===camera.matrixWorld.elements.join(','))return;
+ if(!cityMode&&!wetFirst&&!racing()&&abs(p.v)<.015&&!glance&&!input.lookLeft&&!input.lookRight&&roadMirror.userData.h===camera.matrixWorld.elements.join(','))return;
  wetFirst=!panorama.image;roadMirror.userData.h=camera.matrixWorld.elements.join(',');
  const center=pos(p,0,0,.062);
- const y=(dx,ds)=>beijing?deckY(p,p.x+dx,p.s+ds):ground(p.x+dx,p.s+ds);
+ const y=(dx,ds)=>cityMode?deckY(p,p.x+dx,p.s+ds):ground(p.x+dx,p.s+ds);
  let normal=new V(y(-1,0)-y(1,0),2,y(0,1)-y(0,-1)).normalize();
  let forward=camera.getWorldDirection(new V()).reflect(normal);
  roadMirror.position.copy(camera.position).addScaledVector(normal,-2*normal.dot(camera.position.clone().sub(center)));

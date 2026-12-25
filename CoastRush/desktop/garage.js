@@ -38,6 +38,7 @@ garage.innerHTML=`<div class="gTop"><div class="brand"><i></i>COAST<span>RUSH</s
 <div id="gPaint"></div><button id="applyCar"></button></div>
 <div id="gHint">按住拖动旋转　 /　 ← → 切换车型</div><div id="choices"></div>`;
 let preview=0,angle=.79,drag=null,comingFromMenu=false,paintDraft=[];
+$('choices').style.setProperty('--cars',fleet.length);
 const choices=fleet.map((s,i)=>{
  let b=document.createElement('button');
  b.innerHTML='<span>0'+(i+1)+'　'+s.type+'</span><strong>'+s.name+'</strong>';
@@ -46,7 +47,7 @@ const choices=fleet.map((s,i)=>{
 function renderStudio(){
  if(garage.hidden)return;
  let model=roster[preview],a=innerWidth/innerHeight;
- let dist=(preview===3?9.6:9.15)*max(.94,1.58/a);
+ let dist=max(9.15,model.spec.length*1.95,model.spec.id==='trx'?9.6:0)*max(.94,1.58/a);
  lens.aspect=a;lens.position.set(dist*sin(angle),2.53+model.spec.ride,dist*cos(angle));
  lens.lookAt(0,.69+model.spec.ride*.55,0);
  lens.setViewOffset(innerWidth,innerHeight,innerWidth*.156,innerHeight*.034,innerWidth,innerHeight);
@@ -109,6 +110,7 @@ $('garagePause').onclick=$('garageKey').onclick=openGarage;
 $('leave').onclick=()=>exitGarage(false);$('applyCar').onclick=()=>exitGarage(true);
 window.addEventListener('resize',renderStudio);
 window.addEventListener('keydown',e=>{
+ if(beijing&&document.getElementById('cityPanel')?.hidden===false)return;
  if(garage.hidden){
  if(e.code!=='KeyG')return;
  e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openGarage();return
@@ -117,5 +119,5 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyG')exitGarage(false);
  if(e.code==='Enter')exitGarage(true);
  if(e.code==='ArrowLeft'||e.code==='ArrowRight')selectModel(preview+(e.code==='ArrowLeft'?-1:1));
- if(/^Digit[1-5]$/.test(e.code))selectModel(+e.code.at(-1)-1)
+ if(/^Digit[1-9]$/.test(e.code)&&+e.code.at(-1)<=fleet.length)selectModel(+e.code.at(-1)-1)
 },true)

@@ -5,7 +5,9 @@ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(59,1,.12,3300);
 scene.fog=new THREE.FogExp2(0xf2d9bd,.00148);
 const sun=new V(-.57,.37,-.795).normalize();
 let sunlight=new THREE.DirectionalLight(0xffead3,2.22);sunlight.position.copy(sun);
-scene.add(new THREE.HemisphereLight(0xfffaff,0xc3a596,1.63),sunlight);
+const environmentHemisphere=new THREE.HemisphereLight(0xfffaff,0xc3a596,1.63);
+scene.add(environmentHemisphere,sunlight);
+const environmentTint={value:new THREE.Color(0xffffff)};
 const color=c=>new THREE.Color(c);
 function mesh(g,m,parent=scene){let a=new THREE.Mesh(g,m);parent.add(a);return a}
 const basic=(c,opts={})=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,...opts});
@@ -28,19 +30,31 @@ const reflectionCode=`
  return col*1.16+vec3(1.,.67,.29)*(.31*exp(-6.*r)+1.4*exp(-25.*r)+3.0*exp(-74.*r));
  }`;
 const sky=mesh(new THREE.SphereGeometry(2300,40,26),new THREE.ShaderMaterial({
- side:THREE.BackSide,depthWrite:false,uniforms:{panorama:{value:panorama}},
- vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:reflectionCode+`varying vec3 v;
- void main(){gl_FragColor=vec4(skyColor(normalize(v)),1.);
+ side:THREE.BackSide,depthWrite:false,uniforms:{panorama:{value:panorama},environmentTint},
+ vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);'+(mapId==='rally'?'gl_Position.z=gl_Position.w;':'')+'}',
+ fragmentShader:'uniform vec3 environmentTint;'+reflectionCode+`varying vec3 v;
+ void main(){gl_FragColor=vec4(skyColor(normalize(v))*environmentTint,1.);
  #include <colorspace_fragment>
  }`
 }));
-sky.renderOrder=-100;
+// Draw the sky after solid geometry. Depth testing skips hidden sky pixels.
+sky.renderOrder=mapId==='rally'?100:-100;
 const P=(x,y,s)=>new V(x,y,-s);
 const pos=(p,z=0,d=0,y=0)=>{
  let x=p.x+cos(p.h)*z+sin(p.h)*d,s=p.s-sin(p.h)*z+cos(p.h)*d;
- return P(x,ground(x,s)+y,s)
+ return P(x,(beijing?deckY(p,x,s):ground(x,s))+y,s)
 };
+// Keep the skyline. Reject distant tiles of small static details in the
+// main view, the road mirror and all six reflection faces together.
+const detailTiles=[];
+function limitDetail(tile,range){
+ tile.geometry.computeBoundingSphere();
+ const {center,radius}=tile.geometry.boundingSphere;
+ detailTiles.push({tile,center,limit:(range+radius)**2})
+}
+function updateDetail(center){
+ for(const item of detailTiles)item.tile.visible=item.center.distanceToSquared(center)<item.limit
+}
 class Batch{
  constructor(){this.xyz=[];this.rgb=[];this.uv=[]}
  tri(a,b,c,col,uv){
@@ -76,7 +90,16 @@ if(this.xyz.length>45000){
    }
    geo.setAttribute(key,new THREE.BufferAttribute(dst,size))
   }
-  mesh(geo,mat,group)
+  const tile=mesh(geo,mat,group);
+  if(rally||beijing){
+   tile.matrixAutoUpdate=false;
+   if(beijing)limitDetail(tile,mat.userData.detailRange||1350);
+   else if(mat.userData.detailRange)limitDetail(tile,mat.userData.detailRange);
+   else if(this===wild)limitDetail(tile,340);
+   else if(this===env||this===lines)limitDetail(tile,1030);
+   else if(mat.alphaTest)limitDetail(tile,1550);
+   else if(mat.userData.flat)limitDetail(tile,2650)
+  }
  }
  this.xyz=[];this.rgb=[];this.uv=[];return group
 }
@@ -154,10 +177,15 @@ function pave(arr){
  let w=arr[0].w,major=!arr[0].id;
  for(let i=0;i<arr.length-1;i++){
  let p=arr[i],q=p.next;
- function band(l,r,col,h=.083,b=lines){
- b.quad(pos(p,l,0,h),pos(p,r,0,h),pos(q,r,0,h),pos(q,l,0,h),color(col),p.l/14,q.l/14)
+ function band(l,r,col,h=.083,b=lines,u0=0,u1=1){
+ b.quad(pos(p,l,0,h),pos(p,r,0,h),pos(q,r,0,h),pos(q,l,0,h),color(col),p.l/14,q.l/14,u0,u1)
  }
- band(-w,w,major?0xffffff:0xdedce5,major?.062:.04,paving);
+ // Wide coast roads must follow the cross slope; keep texture UVs continuous.
+ const strips=campus?1:4;
+ for(let k=0;k<strips;k++){
+  const u=k/strips,v=(k+1)/strips;
+  band((2*u-1)*w,(2*v-1)*w,major?0xffffff:0xdedce5,major?.062:.04,paving,u,v)
+ }
  let crossing=major?roads.slice(1).some(a=>[a[0],a.at(-1)].some(k=>hypot(p.x-k.x,p.s-k.s)<12)):nearest(p.x,p.s,true).d<main[0].w+1;
  for(let j of [-1,1]){
  if(!crossing){
@@ -194,18 +222,24 @@ function treeShadow(x,s,h,width,kind){
 }
 function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b===turf?"grass":b===paving?"asphalt":"stone";
  mat.onBeforeCompile=sh=>{
- Object.assign(sh.uniforms,shadeUniforms);if(b===paving)Object.assign(sh.uniforms,wetUniforms);sh.uniforms.roadN={value:asphaltNormal};sh.uniforms.grass={value:grassMap};sh.uniforms.atlas={value:shadowAtlas};
+ Object.assign(sh.uniforms,shadeUniforms,{environmentTint});if(b===paving)Object.assign(sh.uniforms,wetUniforms);sh.uniforms.roadN={value:asphaltNormal};sh.uniforms.grass={value:grassMap};sh.uniforms.atlas={value:shadowAtlas};
  sh.vertexShader='varying vec3 wp;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;');
- sh.fragmentShader=sunShader+(b===paving?mirrorShader:'')+'\n'+(b===turf?'#define TURF\n':b===paving?'#define ROAD\n':'')+'uniform sampler2D grass;uniform sampler2D roadN;uniform sampler2D atlas;varying vec3 wp;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+ sh.fragmentShader='uniform vec3 environmentTint;'+sunShader+(b===paving?mirrorShader:'')+'\n'+(b===turf?'#define TURF\n':b===paving?'#define ROAD\n':'')+'uniform sampler2D grass;uniform sampler2D roadN;uniform sampler2D atlas;varying vec3 wp;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
  vec2 coord=(vec2(wp.x,-wp.z)+vec2(180.,610.))*2.25/4096.;
  float ht=${campus?"0.":"2.2*sin(-wp.z*.015)+4.*sin(-wp.z*.006)+4.*sin(wp.x*.012)+0.018*wp.x+1.8*cos(wp.x*.02-wp.z*.022)"};
  #ifdef TURF
  vec3 grassTone=texture2D(grass,wp.xz*.212).rgb;
  vec3 patchTone=texture2D(grass,wp.zx*.039).rgb;
  outgoingLight*=mix(grassTone,patchTone,.28)*vec3(2.2,4.1,2.31)+vec3(.05,.068,.022);
+ ${muchen?`
+ float snowCover=smoothstep(2120.,2380.,wp.x)*(1.-smoothstep(4240.,4500.,wp.x))*smoothstep(50.,85.,-wp.z);
+ vec3 snowColor=vec3(.66,.76,.86)*(.76+.5*patchTone.g+.43*grassTone.r);
+ outgoingLight=mix(outgoingLight,snowColor,snowCover);
+ `:''}
  #endif
  #ifdef ROAD
  vec2 tile=vMapUv*3.5;
+${beijing?' tile.y*= '+(Math.round(L/4)/(L/4)).toFixed(9)+';':''}
  vec3 nor=texture2D(roadN,tile).rgb*2.-1.;
  vec3 asphaltCol=texture2D(map,tile).rgb;
  vec3 eye=normalize(cameraPosition-wp);
@@ -218,6 +252,18 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  vec3 sheen=mix(vec3(.19,.28,.36),vec3(.8,.66,.44),glint);
  outgoingLight=asphaltCol*(.54-.115*tire-.18*wet)+sheen*fres*(.08+.37*wet)*speckle+glint*vec3(.44,.33,.22)*(.36+nor.x*.2);
  outgoingLight*=.76+.24*smoothstep(.0,.15,min(vMapUv.x,1.-vMapUv.x));
+${rally?` // Trail wear follows lateral position and distance through the bend.
+ float passMask=${muchen?'1.':'smoothstep(8910.,9010.,vMapUv.y*14.)*(1.-smoothstep(9580.,9670.,vMapUv.y*14.))'};
+ float offset=.041*sin(vMapUv.y*.62)+.023*sin(vMapUv.y*1.27);
+ float wheel=abs(abs(fract((vMapUv.x+offset)*4.)-.5)-.154);
+ float rut=(1.-smoothstep(.025,.105,wheel))*(.32+.68*wet);
+ float verge=1.-smoothstep(.01,.09,min(vMapUv.x,1.-vMapUv.x));
+ vec2 m=vec2(vMapUv.x*12.,vMapUv.y*.98);
+ float repair=(1.-smoothstep(.31,.37,abs(fract(m.x+.13*sin(m.y))-.5)))
+              *(1.-smoothstep(.09,.11,abs(fract(m.y)-.5)))*step(.75,fract(sin(dot(floor(m),vec2(17.,39.)))*721.1));
+ outgoingLight*=1.-passMask*(.31*rut+.19*repair);
+ outgoingLight+=passMask*verge*asphaltCol*vec3(.26,.16,.074);
+`:''}
  #endif
  ${campus&&b===env?`
  vec3 norm=normalize(cross(dFdx(wp),dFdy(wp)));
@@ -236,17 +282,27 @@ function shaded(mat,b){mat.userData.flat=b!==env;mat.customProgramCacheKey=()=>b
  outgoingLight*=vec3(1.07,1.,.92);
  #ifdef ROAD
  float pooled=smoothstep(.062,.26,texture2D(map,vMapUv*vec2(1.92,.61)).r);
- outgoingLight=wetSurface(outgoingLight,wp,nor,eye,.42+.54*pooled+.13*tire);
+ float film=.42+.54*pooled+.13*tire;
+ ${rally?'film=mix(film,.22+.42*pooled+.32*rut,passMask);':''}
+ outgoingLight=wetSurface(outgoingLight,wp,nor,eye,film);
  #endif
  ${rally&&(b===paving||b===lines)?tunnels.map(t=>`
- if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s}.))<12.5){
+ if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s.toFixed(3)}))<12.5){
  float pool=pow(.5+.5*cos((wp.x-${t.from}.-2.)*.418879),2.);
- float center=abs(-wp.z-(${t.s}.));
+ float center=abs(-wp.z-(${t.s.toFixed(3)}));
  float head=1.-smoothstep(8.,55.,distance(wp,cameraPosition));
  float light=.18+.36*pool+.44*head+.12*smoothstep(7.,11.,center);
  outgoingLight=outgoingLight*vec3(.79,.9,1.)*light+vec3(.024,.033,.045)*pool;
  }`).join(''):""}
+ ${muchen&&b===lines?`
+ vec3 gritDetail=texture2D(map,wp.xz*.36).rgb;
+ float rutShade=texture2D(grass,wp.zx*.042).r;
+ outgoingLight=mix(outgoingLight,gritDetail*.67,.29)*(.77+rutShade*.68);
+ `:''}
  ${b===lines?'outgoingLight*=.67+.25*texture2D(roadN,wp.xz*.72).x;':''}
+ // A short headlight pool keeps the lane visible after dark.
+ float beam=1.-smoothstep(8.,72.,distance(wp,cameraPosition));
+ outgoingLight*=mix(environmentTint,vec3(1.),beam*.57*(1.-environmentTint.r));
  #include <opaque_fragment>`);
  };return mat
 }
@@ -372,13 +428,16 @@ function landscape(){
  rod(p,up(p,rand(2,12)),rand(6,28),0x6a6062,rand(2,6),13)
  }
  shadowAtlas.needsUpdate=true;
- for(let b of [env,lines,paving,turf])b.finish(shaded(basic(0xffffff,{map:b===paving?asphalt:null,vertexColors:true}),b));
+ for(let b of [env,lines,paving,turf]){
+  const layer=b.finish(shaded(basic(0xffffff,{map:b===paving?asphalt:null,vertexColors:true}),b));
+  if(b===turf)layer.name='terrain'
+ }
  leaves.finish(basic(0xffffff,{map:frond,vertexColors:true,alphaTest:.42}));
  wild.finish(basic(0xffffff,{map:grassTuft,vertexColors:true,alphaTest:.47}));
  const soft=texture(128,128,c=>{let g=c.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'#0009');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)});
  shade.finish(basic(0x231832,{map:soft,transparent:true,depthWrite:false}));
 }
-if(!campus&&!rally&&!mountain)landscape();
+if(mapId==='coast')landscape();
 
 
 

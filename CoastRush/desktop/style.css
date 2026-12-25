@@ -31,14 +31,14 @@
 #stats{margin:2vh 0}#stats>div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #fff2;padding:1.05vh 0;font-size:14px;color:#cadae6}#stats b{font:italic 900 clamp(18px,1.65vw,34px) Arial;color:white}#stats small{font-size:13px;color:#c2d4e7}
 #gPaint{display:flex;gap:1vw;margin:1.9vh 0 3vh}#gPaint button{border-radius:50%;width:clamp(18px,1.85vw,36px);aspect-ratio:1;border:1px solid #fff6}#gPaint button.active{outline:2px solid white;outline-offset:3px}
 #applyCar{width:100%;background:#ffdb23;color:#0c1928;padding:1.6vh;border-radius:3px;font-weight:bold}
-#choices{position:absolute;display:grid;grid-template-columns:repeat(5,1fr);bottom:5%;left:4%;right:4%;gap:12px}
-#choices button{background:#0a192bc9;border:1px solid #8facc045;padding:2vh 1.7vw;text-align:left;transform:skew(-6deg);border-radius:3px}
-#choices strong{display:block;font:italic 900 clamp(16px,1.72vw,32px) Arial;margin-top:5px}
+#choices{position:absolute;display:grid;grid-template-columns:repeat(var(--cars),minmax(0,1fr));bottom:5%;left:4%;right:4%;gap:12px}
+#choices button{background:#0a192bc9;border:1px solid #8facc045;padding:2vh 1.1vw;text-align:left;transform:skew(-6deg);border-radius:3px}
+#choices strong{display:block;font:italic 900 clamp(14px,1.55vw,32px) Arial;margin-top:5px}
 #choices button span{color:#adbed3;font-size:13px}#choices .selected,#choices button:hover,.gTop button:hover{background:#ffdb23;color:#101e32}#choices .selected span,#choices button:hover span{color:#14243a}
 #gHint{position:absolute;bottom:21%;width:65%;text-align:center;color:#bfccdf;font-size:13px;text-shadow:0 1px 4px black;pointer-events:none}
 @media(max-height:680px){.gPanel{padding:12px;top:47%}#gName{font-size:26px;margin:3px 0}#stats{margin:8px 0}#stats>div{padding:4px}#choices button{padding:8px 15px}.gTop{top:2%}#gPaint{margin:10px 0 13px}}
 
-#weather{padding:0 16px;border-radius:30px;width:auto;white-space:nowrap;font-size:14px;background:#0b1b2fc2}#weather:hover{background:#ffda2b;color:#112536}
+#environment,#weather{padding:0 16px;border-radius:30px;width:auto;white-space:nowrap;font-size:14px;background:#0b1b2fc2}#environment:hover,#weather:hover{background:#ffda2b;color:#112536}
 #choices button{transition:none}
 #view:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 47%,transparent 45%,#06101c30 120%)}
 
@@ -57,6 +57,23 @@
 
 #edgeHint{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:#221507cf;border-left:4px solid #ff9d2c;color:#ffce78;font-size:16px;padding:7px 15px;letter-spacing:2px}
 
+#cityButton{width:auto;border-radius:24px;padding:0 15px;background:#123349;color:#b9f6ff;border:1px solid #6fabbc}
+#cityPanel{position:fixed;inset:0;z-index:16;display:grid;place-items:center;overflow:auto;background:#07111fdb;backdrop-filter:blur(10px)}
+#cityPanel[hidden]{display:none}
+.cityShell{width:min(1120px,95vw);display:grid;grid-template-columns:39% 61%;background:#0d2034;color:#fff;align-items:center;border-top:4px solid #ffcf30}
+.cityShell article{padding:22px 28px}.cityTag{color:#55e3f7;font:italic 900 13px Arial;letter-spacing:2px}
+.cityShell h2{font-size:30px;margin:5px 0 12px}.cityShell h3{font-size:14px;margin:14px 0 8px;color:#b2cee8}
+#cityPreview{width:100%;height:auto}
+.cityChoices,#eventList button{display:flex;align-items:center;justify-content:space-between}
+.cityChoices label{font-size:14px;color:#aec6da}
+.cityChoices select,.cityShell button{border:none;color:#e3f2ff;background:#19334c;border-radius:4px;cursor:pointer;padding:8px 11px;font:600 14px 'Microsoft YaHei',sans-serif}
+#eventList{display:grid;gap:4px}#eventList button{padding:8px 14px}
+#eventList span{font-family:Arial;font-weight:500;font-size:13px}
+#eventList .chosen,.cityShell button:hover{background:#28506b;color:#61ecff;box-shadow:inset 3px 0 #57dffa}
+#courseInfo{color:#9cb9cd;font-size:13px;margin:9px 0}#goCity,#backCity{width:100%;padding:11px}
+#goCity{background:#ffd036;color:#142136;font-weight:900}#backCity{background:transparent;color:#adc8dc;margin-top:8px}
+#citySpots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#citySpots button{padding:8px 1px;font-size:13px}
+@media(max-height:720px){.cityShell{width:min(940px,97vw)}.cityShell article{padding:12px 18px}.cityShell h2{font-size:24px}.cityShell h3{margin:9px 0 5px}#eventList button{padding:5px 12px}}
 #mountainRoute{border-left:4px solid #ffda2c;color:#ffdf51}
 #atlas>section{max-height:96vh;overflow:auto}
 #atlas .atlasBody{min-height:min-content}
@@ -64,4 +81,3 @@
 @media(max-height:800px){.atlasBody{gap:5px;padding:15px}.atlasBody button,#destinations button{padding:8px 12px}.atlasBody h2,.atlasBody p{margin:4px 0}}
 #hud.flying #map,#hud.flying #meter{display:none}
 #hud.flying #roadbook{top:auto;bottom:7%;border-color:#ffda2c}
-

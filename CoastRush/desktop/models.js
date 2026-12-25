@@ -283,7 +283,7 @@ function coachbuilt(spec,paint){
  weldGroup(shell);return {root,shell,steering,driverHead,wheels,brakes,jets,glass,rad,spec,paint,needles}
 }
 function createModel(spec,paint){
- let model=spec.id==='458'?sportsCar(paint):coachbuilt(spec,paint);
+ let model=spec.id==='458'?sportsCar(paint):spec.id==='su7-ultra'?su7Ultra(spec,paint):coachbuilt(spec,paint);
  model.spec=spec;model.paint=paint;return model
 }
 

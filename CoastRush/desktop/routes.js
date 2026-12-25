@@ -1,10 +1,4 @@
 'use strict';
-const mountain=new URLSearchParams(location.search).get('map')==='tianmen';
-const rally=new URLSearchParams(location.search).get('map')==='rally';
-const campus=!mountain&&!rally&&new URLSearchParams(location.search).get('map')!=='coast';
-const previousRecordKey=mountain?'cr-tianmen-99-v1-wide':rally?'cr-ridge-long-best':campus?'yanyuan-best':'coastrush-best';
-const recordKey=mountain?'cr-tianmen-flight-v2':previousRecordKey+'-wide';
-const raceName=mountain?'天门山爬坡赛':rally?'云岭拉力赛':campus?'燕园赛':'环岛赛';
 // Digitized against the 1650 px wide PKU main campus plan, north up.
 // One map unit is assigned 2.15 game metres, with generous curve radii.
 const X=u=>(u-475)*2.15,S=v=>(620-v)*2.15;

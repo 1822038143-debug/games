@@ -1,20 +1,29 @@
 // Run with Node.js, Playwright and Chrome. Uses a disposable browser context.
-const {chromium}=require('playwright');
-const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const modules=[process.env.COASTRUSH_NODE_MODULES,__dirname,process.env.USERPROFILE&&path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules')].filter(Boolean);
+const {chromium}=require(require.resolve('playwright',{paths:modules}));
+const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('requestfailed',r=>errors.push(r.url()));
-  const url=pathToFileURL(path.resolve(process.argv[2]||'desktop/index.html'));
+  const url=pathToFileURL(path.resolve(process.argv[2]||process.env.COASTRUSH_BUNDLE||path.join(__dirname,'../desktop/index.html')));
   url.search='?map=tianmen';
-  await page.goto(url.href);
+  await page.goto(url.href,{timeout:90000});
   await page.waitForSelector('#mountainRoute',{state:'attached'});
   await page.keyboard.press('Tab');
+  assert.equal(await page.locator('#destinations button').count(),5);
+  assert.equal(await page.locator('#atlas [data-map]').count(),5);
+  await page.click('#aerial');
+  for(let i=0;i<3;i++){
+   assert.equal(await page.evaluate(()=>activeSite),i);
+   if(i<2)await page.keyboard.press('ArrowRight')
+  }
+  await page.click('#tourMap');
   await page.locator('#destinations button').last().click();
   const stats=await page.evaluate(()=>{
    function check(ok,msg){if(!ok)throw Error(msg)}
@@ -65,7 +74,8 @@ const assert=require('node:assert/strict');
    check(best===Math.min(...results.map(r=>r[1]))&&Number(localStorage.getItem(recordKey))===best,'best time');
    return results
   });
-  assert.equal(stats.length,5);
+  assert.equal(stats.length,6);
+  assert.ok(stats.some(([id])=>id==='su7-ultra'));
   assert.deepEqual(errors,[]);
   console.log('Tianmen OK',stats)
  }finally{await browser.close()}

@@ -1,14 +1,18 @@
 'use strict';
 const atlas=document.createElement('div');
 atlas.id='atlas';atlas.hidden=true;document.body.append(atlas);
-atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 赛 道 选 择</small><h2>${campus?'北京大学 · 燕园':'晴湾海岸'}</h2>
+atlas.innerHTML=`<section><div class="atlasBody"><div><small>COAST RUSH　 /　 赛 道 选 择</small><h2>${activeMap.title}</h2>
 <p>${(L/1000).toFixed(2)} 公里　·　${gates.length} 道检查门　·　${best?format(best):'暂无纪录'}</p></div>
-<div id="destinations"></div><button id="otherRoute">切换至${campus?'晴湾海岸':'北京大学 · 燕园'}　↗</button>
+<div id="destinations"></div>
 <button id="returnDrive">返回驾驶　Esc</button>
-<small>${campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
+<small>${beijing?'B 打开北京路网，可选赛事、天气与出发地。自由驾驶有双向车流，比赛封路。':campus?'据燕园校区图改编的虚拟赛道，弯道及路宽有调整。':'沿海岸公路和山间支路自由驾驶。'}</small></div><canvas width="900" height="900" id="overview"></canvas></section>`;
 const postcard=document.createElement('aside');postcard.hidden=true;postcard.id='postcard';document.body.append(postcard);
 let prior=false,activeSite=-1;
 function drawOverview(){
+ if(beijing){
+  $('destinations').parentNode.querySelector('p').textContent=racing()?cityEvents[cityEvent].name+'　·　'+gates.length+' 道检查门':'46.22 公里　·　6 项赛事　·　B 选择出发地';
+  return cityMap()
+ }
  if(mountain)return mountainMap();
  if(rally){
  $('destinations').parentElement.querySelector('p').textContent='起跑 420 米后左北右南，穿门选线。';
@@ -72,9 +76,10 @@ if(campus)landmarks.forEach((l,i)=>{
  $('destinations').append(btn)
 });
 $('routes').onclick=$('change').onclick=openAtlas;
-$('otherRoute').onclick=()=>{location.search=campus?'?map=coast':'?map=pku'};
+
 $('returnDrive').onclick=closeAtlas;
 addEventListener('keydown',e=>{
+ if(beijing&&document.getElementById('cityPanel')?.hidden===false)return;
  if(document.getElementById('garage')?.hidden===false)return;
  if(e.code==='Tab'||!atlas.hidden||activeSite>=0){
  e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
@@ -92,11 +97,11 @@ function ridgeMap(){
  for(let i=0;i<70;i++){
  c.beginPath();for(let x=0;x<=900;x+=6)c.lineTo(x,i*15+39*sin(x*.012+i*.08)+11*sin(x*.036+i*.23)+21*cos(x*.014-i*.07));c.strokeStyle='#87b49714';c.stroke()
  }
- const tx=x=>68+x*764/finishX,ty=s=>407-s*.185;
+ const tx=x=>68+x*764/finishX,ty=s=>407-s*(muchen?.158:.185);
  function label(text,x,y,size,col='#ffffff',align='center'){
  c.font='bold '+size+'px Microsoft YaHei';c.textAlign=align;c.fillStyle=col;c.fillText(text,x,y)
  }
- label('SS  01     /     SKYLINE   RALLY',47,64,23,'#ffde38','left');
+ label(muchen?'SS  02     /     MUCHEN 100':'SS  01     /     SKYLINE   RALLY',47,64,23,'#ffde38','left');
  label('路线示意图    ·    虚线为隧道',47,105,18,'#bdd1db','left');label('↑  N',818,64,24);
  function path(arr,col){
  c.beginPath();for(let v of arr)c.lineTo(tx(v.x),ty(v.s));
@@ -105,11 +110,11 @@ function ridgeMap(){
  for(let i of [0,1])path(stages[i].filter(v=>v.x>417&&v.x<mergeX+3),trailColors[i]);
  path(main.filter(v=>v.x<422),'#ffdb2e');path(main.filter(v=>v.x>mergeX-4),'#ffdb2e');
  function circle(x,y,col,r){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill()}
- for(let [v,l,h] of [[0,'起点',-40],[420,'分岔',62],[mergeX,'合流',62],[finishX,'终点',62]]){
+ for(let [v,l,h] of [[0,'起点',-40],[420,'分岔',62],[mergeX,'合流',62],[finishX,'终点',-40]]){
  circle(tx(v),407,'#0e1724',15);circle(tx(v),407,'#fff',9);label(l,tx(v),407+h,25)
  }
- label('北线    /    碎石岭',412,231,31,trailColors[1]);
- label('南线    /    松林谷',412,667,31,trailColors[0]);
+ label(muchen?'北线    /    雪山盘山路':'北线    /    碎石岭',412,231,31,trailColors[1]);
+ label(muchen?'南线    /    九连弯':'南线    /    松林谷',412,667,31,trailColors[0]);
  label('砂石弯道　 ·　'+stageKm(1)+' km',412,276,24);
  label('全程柏油　 ·　'+stageKm(0)+' km',412,708,24);
  for(let t of tunnels){
@@ -125,26 +130,28 @@ function ridgeMap(){
  }
  c.restore()
 }
-const extraRoute=document.createElement('button');
-extraRoute.id='newRoute';extraRoute.textContent=rally?'切换至晴湾海岸　↗':'云岭拉力赛　 /　南北双线　↗';
-extraRoute.onclick=()=>{location.search=rally?'?map=coast':'?map=rally'};
-$('otherRoute').before(extraRoute);
+const alternatives=mapConfigs.filter(config=>config!==activeMap);
+alternatives.forEach((config,i)=>{
+ const button=document.createElement('button');
+ if(config.id===(mountain?'coast':'tianmen'))button.id='mountainRoute';
+ else if(i===alternatives.length-1)button.id='otherRoute';
+ else if(i===0)button.id='newRoute';
+ button.textContent=(config.label||'切换至'+config.title)+'　↗';
+ button.dataset.map=config.id;
+ button.onclick=()=>{location.search='?map='+encodeURIComponent(config.id)};
+ $('returnDrive').before(button)
+});
 if(rally){
  let body=$('destinations').parentElement;
- body.querySelector('h2').textContent='云岭拉力赛';
- body.lastElementChild.textContent='每线经过两座隧道，长赛段成绩独立保存。';
- $('destinations').innerHTML='<div class="routeCard north">↖　北线　 /　'+stageKm(1)+' km<br><small>砂石短线 · 连续弯多，建议提前刹车。</small></div><div class="routeCard">↘　南线　 /　'+stageKm(0)+' km<br><small>柏油长线 · 路面抓地好，适合高速过弯。</small></div>'
+ body.querySelector('h2').textContent=raceName;
+ body.lastElementChild.textContent=muchen?'无 AI 单人计时，南北线成绩分别保存。':'每线经过两座隧道，长赛段成绩独立保存。';
+ $('destinations').innerHTML='<div class="routeCard north">↖　北线　 /　'+stageKm(1)+' km<br><small>'+(muchen?'雪山盘山路 · 中段砂石，注意长下坡。':'砂石短线 · 连续弯多，建议提前刹车。')+'</small></div><div class="routeCard">↘　南线　 /　'+stageKm(0)+' km<br><small>'+(muchen?'林间九连弯 · 穿越九曲岭隧道。':'柏油长线 · 路面抓地好，适合高速过弯。')+'</small></div>'
 }
 
-const mountainLink=document.createElement('button');
-mountainLink.id='mountainRoute';
-mountainLink.textContent=mountain?'晴湾海岸　 /　环岛赛　↗':'天门山　 /　99 道弯　↗';
-mountainLink.onclick=()=>{location.search=mountain?'?map=coast':'?map=tianmen'};
-extraRoute.before(mountainLink);
 if(mountain){
  const body=$('destinations').parentElement;
  const aerial=document.createElement('button');aerial.textContent='俯瞰赛道　/　3 处观景点　↗';aerial.id='aerial';aerial.onclick=()=>tour(0);
- mountainLink.before(aerial);
+ $('destinations').after(aerial);
  body.querySelector('h2').textContent='天门山 · 99 道弯';
  body.lastElementChild.textContent='通天大道改编赛道。分段试驾会退出当前比赛，按 Enter 从山脚开赛。';
  for(const [id,title] of [[1,'山脚出发'],[38,'绝壁长廊'],[75,'云间回旋'],[95,'天门洞冲刺'],[99,'跳台直达']]){

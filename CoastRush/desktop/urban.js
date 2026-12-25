@@ -163,6 +163,45 @@ function buildEvents(){
  [[2,J(2,5),J(2,9)],[9,J(2,9),J(7,9)],[7,J(7,9),D],[0,D,F],[3,F,J(3,5)],[5,J(3,5),J(2,5)]]];
  setupCityEvents([['长安街冲刺',[[1,65,avenues[1].len-45]]],['CBD 夜战',loop],['高架极速',express],['暴雨穿城',storm],['北京全境耐力赛',tour]],loops)
 }
+function buildTokyoNetwork(){
+ indexAvenue(main,'湾岸环线');
+ const anchor=(x,s)=>{const q=stationOn(main,x,s);if(q.d>95)throw Error('Tokyo ring anchor too far '+x+','+s);return [q.x,q.s]};
+ const A=anchor;
+ streetLine('中央通り',[A(-1300,300),[-900,300],[-450,300],[-140,300],[0,300],[450,300],[900,300],A(1380,300)],10.8);
+ streetLine('上野·浅草通り',[A(-1150,820),[-760,850],[-300,860],[180,860],[650,850],[1050,800],A(1190,760)],10.3);
+ streetLine('皇居外苑通り',[A(-230,1270),[-210,900],[-160,480],[-120,50],[-120,-420],[-120,-800],A(-120,-1100)],11.2);
+ streetLine('渋谷·銀座通り',[A(-1280,-520),[-940,-410],[-560,-300],[-160,-240],[240,-330],[610,-520],A(930,-900)],10.5);
+ const rainbow=streetLine('レインボーブリッジ',[A(930,-900),[1170,-1180],[1530,-1380],[1810,-1320]],11.7,
+  (l,len)=>20.5*clamp((l-75)/260,0,1)*clamp((len-l-35)/270,0,1));
+ streetLine('お台場·湾岸道路',[[1810,-1320],[1950,-1030],[1720,-760],A(1190,-610)],10.8);
+ streetLine('隅田川東岸',[A(1190,760),[1320,360],[1340,-100],A(1190,-610)],9.7);
+
+ // Explicitly register the physical joins used by routing and traffic signals.
+ function connect(a,b,x,s,signal=false){
+  const p=stationOn(avenues[a],x,s),q=stationOn(avenues[b],x,s);
+  if(p.d>15||q.d>15)throw Error('Tokyo unjoined avenue '+a+'/'+b+' at '+x+','+s+' distances '+p.d.toFixed(1)+'/'+q.d.toFixed(1));
+  junctions.push({a,b,x:(p.x+q.x)/2,s:(p.s+q.s)/2,signal,lift:(p.lift+q.lift)/2})
+ }
+ for(let id=1;id<avenues.length;id++)for(const [end,q] of [[0,avenues[id][0]],[1,avenues[id].at(-1)]]){
+  if((id===5&&end===1)||(id===6&&end===0))continue;
+  connect(id,0,q.x,q.s,false)
+ }
+ connect(5,6,1810,-1320,false);
+ // Crossings where the two central streets meet. The bridge itself stays grade-separated.
+ for(const [a,b,x,s] of [[1,3,-140,300],[2,3,-210,860],[2,7,1190,760],[6,7,1190,-610],[3,4,-130,-240]])connect(a,b,x,s,true);
+
+ const leg=(id,x1,s1,x2,s2,dir=1)=>[id,stationOn(avenues[id],x1,s1).l,stationOn(avenues[id],x2,s2).l,dir];
+ const events=[
+  ['中央夜巡',[leg(1,-1120,300,1380,300)]],
+  ['东京纵横线',[leg(2,-1050,820,1190,760),leg(7,1190,760,1190,-610),leg(6,1190,-610,1810,-1320)]],
+  ['湾岸桥冲刺',[leg(5,930,-900,1810,-1320),leg(6,1810,-1320,1190,-610)]],
+  ['暴雨台场夜赛',[leg(4,240,-330,930,-900),leg(5,930,-900,1810,-1320),leg(6,1810,-1320,1190,-610),leg(0,1190,-610,-1280,-520)]],
+  ['皇居街区赛',[leg(1,-1120,300,-120,300),leg(3,-120,300,-120,-1100),leg(0,-120,-1100,-1280,-520)]]
+ ];
+ setupCityEvents(events,[]);
+ cityLinks.push(main,reverseRing);
+ cityDeck=rainbow
+}
 function setupCityEvents(names,loops){
  cityEvents.push({name:raceName,route:main,gates:ringGates,key:recordKey});
  for(const [name,legs] of names){
@@ -186,7 +225,7 @@ function setupCityEvents(names,loops){
   cityLinks.push(trafficLoop(legs.slice().reverse().map(([id,a,b,dir=1])=>[id,b,a,-dir])))
  }
 }
-if(chongqing)buildChongqingNetwork();else if(beijing){buildNetwork();buildEvents()}
+if(chongqing)buildChongqingNetwork();else if(tokyo)buildTokyoNetwork();else if(beijing){buildNetwork();buildEvents()}
 
 function cityProgress(){
  if(!cityEvent)return nearest(p.x,p.s,true);

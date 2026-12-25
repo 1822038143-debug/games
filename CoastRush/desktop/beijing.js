@@ -97,7 +97,7 @@ function buildCity(){
     trim(light,f,g,4.2,4.47,0x05c7dc);
     trim(light,f,g,4.57,4.62,0x6edbe8);
     if(i%5===0){band(light,j*5,j*5.6,7.17,0xffedc9);glow(pos(a,j*5.3,0,7.1),5,2,0xffab54,a)}
-   }else if(i%12===0)lamp(a,j)
+  }else if(i%12===0&&(!tokyo||!nearJunction(a,135)))lamp(a,j)
   }
   if(tunnel){
    band(concrete,-12,12,7.36,0x222944);
@@ -155,7 +155,7 @@ function buildCity(){
   if(h>85)rod(low[0],up(low[0],1.5),.65,0xff353e,.5,4,light)
  }
  const ctx={walls,light,concrete,windows,trim,lamp,tower,facade,glow};
- if(chongqing)buildCQWorld(ctx);else{
+ if(tokyo)buildTokyoWorld(ctx);else if(chongqing)buildCQWorld(ctx);else{
  // Guomao towers, a waisted crown and the cantilevered TV headquarters.
  tower(2400,-54,84,82,243,0xb4c7d8,0xffd293,true);
  tower(2070,-145,64,62,171,0xb4d6ff,0x4ae5ff);
@@ -430,7 +430,12 @@ function cityFrame(){
  cityHead.value.set(p.x,-p.s,sin(p.h),-cos(p.h));
  const q=cityMatch(p.x,p.s,p.lift||0),id=q?.street||0;
  let name=avenues[id].title;
- if(chongqing)name=cqRegion(q||p);else{
+ if(tokyo){
+  const spots=[['新宿',-1120,750],['涩谷',-1080,-280],['皇居',-300,410],['东京站',260,470],['银座',650,220],['上野',760,970],['浅草',1170,1070],['晴空塔',1060,1430],['芝浦',1000,-680],['台场',1810,-850]];
+  let nearestSpot=spots[0],distance=Infinity;
+  for(const spot of spots){const d=hypot(p.x-spot[1],p.s-spot[2]);if(d<distance){distance=d;nearestSpot=spot}}
+  if(distance<560)name=nearestSpot[0]+' · '+name
+ }else if(chongqing)name=cqRegion(q||p);else{
  if(!id){
   const d=((q?.l||0)+190)%L;
   for(const [at,title] of districts)if(d>=at)name=title

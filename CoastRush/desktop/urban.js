@@ -13,7 +13,7 @@ function projectSegment(q,x,s){
  const b=q.next,u=b.x-q.x,v=b.s-q.s;
  const t=clamp(((x-q.x)*u+(s-q.s)*v)/(u*u+v*v),0,1);
  const px=q.x+u*t,ps=q.s+v*t;
- return {x:px,s:ps,l:mix(q.l,b.l,t),w:q.w,h:q.h+t*delta(b.h-q.h),d:hypot(px-x,ps-s),...roadMeta(q,b,t)}
+ return {x:px,s:ps,l:mix(q.l,b.l,t),w:mix(q.w,b.w,t),h:q.h+t*delta(b.h-q.h),d:hypot(px-x,ps-s),...roadMeta(q,b,t)}
 }
 function cityMatch(x,s,lift=0,except=-1,margin=0,heading=0){
  let best=null,score=Infinity;
@@ -113,7 +113,7 @@ function buildNetwork(){
  }
 }
 function junction(a,b,n=0){
- const pt=junctions.filter(j=>j.a===a&&j.b===b||j.a===b&&j.b===a)[n];
+ const pt=junctions.filter(j=>j.roads ? j.roads.has(a)&&j.roads.has(b) : j.a===a&&j.b===b||j.a===b&&j.b===a)[n];
  if(!pt)throw Error('No connection '+a+' / '+b);
  return pt
 }
@@ -126,7 +126,7 @@ function itinerary(legs){
   const a=at(start),b=at(end),sign=id===0?dir:Math.sign(b-a);
   const len=id===0?(sign*(b-a)+L)%L:abs(b-a);
   const get=d=>sample(a+sign*d,road);
-  const cut=24,from=i?cut:0,to=len-(i+1<legs.length?cut:0);
+  const cut=tokyo?14:24,from=i?cut:0,to=len-(i+1<legs.length?cut:0);
   if(to<from)throw Error('Short leg '+id);
   if(i){
    const prev=pts.at(-1),pivot=get(0),next=get(from);
@@ -165,41 +165,83 @@ function buildEvents(){
 }
 function buildTokyoNetwork(){
  indexAvenue(main,'湾岸环线');
- const anchor=(x,s)=>{const q=stationOn(main,x,s);if(q.d>95)throw Error('Tokyo ring anchor too far '+x+','+s);return [q.x,q.s]};
- const A=anchor;
- streetLine('中央通り',[A(-1300,300),[-900,300],[-450,300],[-140,300],[0,300],[450,300],[900,300],A(1380,300)],10.8);
- streetLine('上野·浅草通り',[A(-1150,820),[-760,850],[-300,860],[180,860],[650,850],[1050,800],A(1190,760)],10.3);
- streetLine('皇居外苑通り',[A(-230,1270),[-210,900],[-160,480],[-120,50],[-120,-420],[-120,-800],A(-120,-1100)],11.2);
- streetLine('渋谷·銀座通り',[A(-1280,-520),[-940,-410],[-560,-300],[-160,-240],[240,-330],[610,-520],A(930,-900)],10.5);
- const rainbow=streetLine('レインボーブリッジ',[A(930,-900),[1170,-1180],[1530,-1380],[1810,-1320]],11.7,
+ // Four 3.25 m lanes on the ring and waterfront, two 3 m lanes on local roads.
+ const edge=(x,s)=>{
+  const q=stationOn(main,x,s);
+  return [q.x,q.s]
+ };
+ streetLine('中央通り',[edge(-1300,300),[-900,300],[0,300],[900,300],edge(1380,300)],6.5);
+ streetLine('上野·浅草通り',[edge(-1150,820),[-760,850],[-300,860],[180,860],[650,850],[1050,800],edge(1190,760)],6.5);
+ streetLine('皇居外苑通り',[edge(-230,1270),[-210,900],[-160,480],[-120,50],[-120,-420],[-120,-800],edge(-120,-1100)],3.6);
+ streetLine('渋谷·銀座通り',[edge(-1280,-520),[-940,-410],[-560,-300],[-160,-240],[240,-330],[610,-520],edge(930,-900)],3.6);
+ const rainbow=streetLine('レインボーブリッジ',[edge(930,-900),[1140,-1130],[1470,-1330],[1670,-1370],[1810,-1320]],7,
   (l,len)=>20.5*clamp((l-75)/260,0,1)*clamp((len-l-35)/270,0,1));
- streetLine('お台場·湾岸道路',[[1810,-1320],[1950,-1030],[1720,-760],A(1190,-610)],10.8);
- streetLine('隅田川東岸',[A(1190,760),[1320,360],[1340,-100],A(1190,-610)],9.7);
+ streetLine('お台場·湾岸道路',[[1810,-1320],[1920,-1220],[1940,-1030],[1720,-760],[1370,-670],edge(1190,-610)],7);
+ // Pull the eastern street inland so its curbs never converge with the ring.
+ streetLine('隅田川東岸',[edge(1190,760),[1030,550],[950,300],[936,-160],[995,-420],edge(1190,-610)],3.6);
 
- // Explicitly register the physical joins used by routing and traffic signals.
- function connect(a,b,x,s,signal=false){
-  const p=stationOn(avenues[a],x,s),q=stationOn(avenues[b],x,s);
-  if(p.d>15||q.d>15)throw Error('Tokyo unjoined avenue '+a+'/'+b+' at '+x+','+s+' distances '+p.d.toFixed(1)+'/'+q.d.toFixed(1));
-  junctions.push({a,b,x:(p.x+q.x)/2,s:(p.s+q.s)/2,signal,lift:(p.lift+q.lift)/2})
+ // Register exact segment crossings. Shared end points on the ring may join
+ // three or four streets at once, but need only one junction surface.
+ function join(a,b,x,s,signal=false){
+  const same=junctions.find(j=>hypot(j.x-x,j.s-s)<.1);
+  if(same){
+   same.roads.add(a);same.roads.add(b);
+   return same
+  }
+  const j={a,b,x,s,lift:0,signal,roads:new Set([a,b])};
+  junctions.push(j);
+  return j
  }
- for(let id=1;id<avenues.length;id++)for(const [end,q] of [[0,avenues[id][0]],[1,avenues[id].at(-1)]]){
-  if((id===5&&end===1)||(id===6&&end===0))continue;
-  connect(id,0,q.x,q.s,false)
+ for(const road of avenues.slice(1)){
+  for(const q of [road[0],road.at(-1)]){
+   if(stationOn(main,q.x,q.s).d<.1)join(road.street,0,q.x,q.s)
+  }
  }
- connect(5,6,1810,-1320,false);
- // Crossings where the two central streets meet. The bridge itself stays grade-separated.
- for(const [a,b,x,s] of [[1,3,-140,300],[2,3,-210,860],[2,7,1190,760],[6,7,1190,-610],[3,4,-130,-240]])connect(a,b,x,s,true);
-
+ join(5,6,1810,-1320);
+ function cross(a,b){
+  for(const u of avenues[a]){
+   if(!u.next)break;
+   const dx=u.next.x-u.x,ds=u.next.s-u.s;
+   for(const v of urbanIndex.get(urbanCell(u.x,u.s))||[]){
+    if(v.street!==b)continue;
+    const ex=v.next.x-v.x,es=v.next.s-v.s;
+    const det=dx*es-ds*ex;
+    if(abs(det)<1e-8)continue;
+    const t=((v.x-u.x)*es-(v.s-u.s)*ex)/det;
+    const k=((v.x-u.x)*ds-(v.s-u.s)*dx)/det;
+    if(t>=0&&t<=1&&k>=0&&k<=1)return join(a,b,u.x+t*dx,u.s+t*ds,true)
+   }
+  }
+  throw Error('Missing Tokyo crossing '+a+'/'+b)
+ }
+ const central=cross(1,3),north=cross(2,3),south=cross(3,4);
+ cross(1,7);
+ // Widen the approaches in the very samples used for both paving and contact.
+ for(const road of avenues){
+  road.halfWidth=road[0].w;
+  const joins=junctions.filter(j=>j.roads.has(road.street));
+  for(const q of road){
+   q.toJunction=min(...joins.map(j=>hypot(j.x-q.x,j.s-q.s)));
+   const flare=clamp(1-q.toJunction/19,0,1);
+   q.w=mix(road.halfWidth,9,flare*flare*(3-2*flare))
+  }
+ }
  const leg=(id,x1,s1,x2,s2,dir=1)=>[id,stationOn(avenues[id],x1,s1).l,stationOn(avenues[id],x2,s2).l,dir];
  const events=[
   ['中央夜巡',[leg(1,-1120,300,1380,300)]],
   ['东京纵横线',[leg(2,-1050,820,1190,760),leg(7,1190,760,1190,-610),leg(6,1190,-610,1810,-1320)]],
   ['湾岸桥冲刺',[leg(5,930,-900,1810,-1320),leg(6,1810,-1320,1190,-610)]],
   ['暴雨台场夜赛',[leg(4,240,-330,930,-900),leg(5,930,-900,1810,-1320),leg(6,1810,-1320,1190,-610),leg(0,1190,-610,-1280,-520)]],
-  ['皇居街区赛',[leg(1,-1120,300,-120,300),leg(3,-120,300,-120,-1100),leg(0,-120,-1100,-1280,-520)]]
+  ['皇居街区赛',[leg(1,-1120,300,central.x,central.s),leg(3,central.x,central.s,-120,-1100),leg(0,-120,-1100,-1280,-520)]]
  ];
- setupCityEvents(events,[]);
- cityLinks.push(main,reverseRing);
+ const west= junction(1,0),shibuya=junction(4,0),asakusa=junction(2,0),bay=junction(5,0),east=junction(6,0);
+ const island=junction(5,6);
+ setupCityEvents(events,[
+  [[1,west,central],[3,central,north],[2,north,asakusa],[0,asakusa,west,-1]],
+  [[1,west,central],[3,central,south],[4,south,shibuya],[0,shibuya,west]],
+  [[5,bay,island],[6,island,east],[0,east,bay]],
+  [[2,north,junction(2,0,1)],[7,junction(2,0,1),east],[0,east,bay],[4,bay,south],[3,south,north]]
+ ]);
  cityDeck=rainbow
 }
 function setupCityEvents(names,loops){
@@ -249,6 +291,8 @@ function cityPace(route,d){
  return cap
 }
 function cityLaneFactor(a,d){
+ // Tokyo grids already use just two lanes. Keep adjacent cars separated on local streets.
+ if(tokyo)return 1;
  const q=sample(d,a);
  return min(1,(q.w-1.6)/5.5,...(a.turns||[]).map(t=>clamp(abs(t.l-d)/58,.56,1)))
 }

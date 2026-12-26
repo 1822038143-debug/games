@@ -12,17 +12,23 @@
 <a href="CoastRush/desktop/index.html?map=rally">云岭拉力赛<span>北线 16.28 / 南线 18.54 km　↗</span></a>
 <a href="CoastRush/desktop/index.html?map=muchen">沐尘100<span>单人计时 · 雪山北线 / 九连弯南线　↗</span></a>
 <a href="CoastRush/desktop/index.html?map=chongqing">重庆 · 两江夜驰<span>33.61 公里 · 两桥一隧与南山　↗</span></a>
+<a href="CoastRush/desktop/index.html?map=chongqing&amp;preview=storm">重庆 · 暴雨试驾<span>SU7 Ultra · 沉浸驾驶舱　↗</span></a>
+<a href="CoastRush/desktop/index.html?map=tokyo">东京 · 湾岸夜行<span>街区、彩虹大桥与台场　↗</span></a>
 <a href="CoastRush/desktop/index.html?map=beijing">北京 · 深夜三环<span>46.22 公里 · 高架与暴雨夜　↗</span></a>
 <a href="CoastRush/desktop/index.html?map=pku">北京大学 · 燕园<span>校园环线　↗</span></a>
 <a href="CoastRush/desktop/index.html?map=coast">晴湾海岸<span>环岛竞速　↗</span></a>
-</nav><p>WASD 驾驶　 G 车库　 Enter 开赛　 Tab 地图<br>拉力赛左北右南　 北京和重庆按 B 选赛事　 天门山按 Tab 选择跳台直达</p></div></section>
+</nav><p>WASD 驾驶　 G 车库　 Enter 开赛　 Tab 地图<br>拉力赛左北右南　 北京、重庆和东京按 B 选赛事　 天门山按 Tab 选择跳台直达</p></div></section>
 <footer><a href="CoastRush/CoastRush-Mobile.html">触屏版 · 燕园与海岸</a><a href="CoastRush/CREDITS.txt">素材署名</a><a href="CoastRush/vendor/LICENSE">Three.js 许可</a></footer></main>
 <script>
-const photo=document.querySelector('section img'),link=document.querySelector('a[href$="map=chongqing"]');
-function previewCity(show){
- photo.src=show?'preview/chongqing.jpg':'preview/flight.jpg';
- photo.alt=show?'千厮门大桥与洪崖洞夜景':'20 号车飞出天门洞'
+const photo=document.querySelector('section img');
+const defaultPhoto=photo.getAttribute('src'),defaultAlt=photo.alt;
+for(const link of document.querySelectorAll('a[href*="map=chongqing"],a[href*="map=tokyo"]')){
+ const tokyo=link.href.includes('map=tokyo'),storm=link.href.includes('preview=storm');
+ function previewCity(show){
+  photo.src=show?(tokyo?'preview/tokyo-night.jpg':storm?'preview/su7-cockpit.jpg':'preview/chongqing.jpg'):defaultPhoto;
+  photo.alt=show?(tokyo?'东京雨后夜景与街边商铺':storm?'暴雨中从 SU7 驾驶舱看东水门大桥':'千厮门大桥与洪崖洞夜景'):defaultAlt
+ }
+ for(const type of ['mouseenter','focus','mouseleave','blur'])link.addEventListener(type,()=>previewCity(type==='mouseenter'||type==='focus'));
 }
-for(const type of ['mouseenter','focus','mouseleave','blur'])link.addEventListener(type,()=>previewCity(type==='mouseenter'||type==='focus'));
 </script>
 </html>

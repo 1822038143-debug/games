@@ -13,7 +13,7 @@ function cityMap(target=$('overview'),selected=racing()?cityEvent:-1){
  c.strokeStyle='#14283e';c.lineWidth=1.4;
  for(let i=0;i<=900;i+=36){c.beginPath();c.moveTo(i,0);c.lineTo(i,900);c.moveTo(0,i);c.lineTo(900,i);c.stroke()}
  if(chongqing)cqWaterMap(c,x,y);
- if(tokyo){c.fillStyle='#0b3550';c.beginPath();c.moveTo(x(680),y(-1040));c.lineTo(x(980),y(-910));c.lineTo(x(1450),y(-1050));c.lineTo(x(2030),y(-980));c.lineTo(x(2080),y(-1650));c.lineTo(x(850),y(-1650));c.closePath();c.fill()}
+ if(tokyo){c.fillStyle='#0b3550';c.beginPath();for(const [u,v] of tokyoBay)c.lineTo(x(u),y(v));c.closePath();c.fill()}
  function label(txt,u,v,size,co){
   c.font='bold '+size+'px Microsoft YaHei';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#081729';
   c.strokeText(txt,u,v);c.fillStyle=co;c.fillText(txt,u,v)
@@ -103,7 +103,7 @@ if(cityMode){
  for(const [name,id,d,reverse] of cityStarts){
   const b=document.createElement('button');b.textContent=name;
   b.onclick=()=>{
-   launch(false);Object.assign(p,sample(d,avenues[id],reverse?-3:3));
+   launch(false);Object.assign(p,sample(d,avenues[id],tokyo?-1.55:reverse?-3:3));
    if(reverse)p.h+=Math.PI;
    for(const a of traffic)if(hypot(a.q.x-p.x,a.q.s-p.s)<14){a.l=(a.l+42)%a.road.len;a.q=sample(a.l,a.road,a.lane)}
    view(0,true);draw(0);cityControls()
@@ -123,5 +123,6 @@ if(cityMode){
  },true);
  cityDensity=clamp(parseInt(savedItem(cityPrefix+'density','1'))||0,0,2);
  const skyChoice=Number(savedItem(cityPrefix+'sky',tokyo?1:wetUniforms.rainGloss.value?2:1));
- setCityWeather(weatherNames[skyChoice]?skyChoice:2,false);resetTraffic();draw(0)
+ setCityWeather(weatherNames[skyChoice]?skyChoice:2,false);resetTraffic();
+ if(chongqing)cqControls();
 }

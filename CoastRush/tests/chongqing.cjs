@@ -45,6 +45,21 @@ const out=process.env.COASTRUSH_OUTPUT||path.join(require('node:os').tmpdir(),'c
 fs.mkdirSync(out,{recursive:true});
 async function shot(name){await page.screenshot({path:path.join(out,'cq-'+name+'.jpg'),quality:92})}
 
+await go('chongqing&preview=storm');
+assert.deepEqual(await page.evaluate(()=>[activeSpec.id,cityWeather,camMode,cqQuiet]),['su7-ultra',3,3,false]);
+assert.ok(await page.isVisible('#windshield'));
+for(const id of ['#speed','#map','#routes','#cqHint'])assert.ok(await page.isVisible(id),id);
+await shot('pilot');
+assert.ok(await page.evaluate(()=>{
+ p=driver(902,1.8);time=3;draw(.1);
+ return cqCovered && $('windshield').hidden && cqAdapt>0
+}));
+await page.evaluate(()=>{paused=false});
+await page.keyboard.press('i');
+assert.ok(!await page.isVisible('#meter'));
+assert.ok(await page.isVisible('#routes'));
+await page.keyboard.press('i');
+assert.ok(await page.isVisible('#meter'));
 await go('chongqing');
 console.log(await page.evaluate(()=>[avenues.reduce((n,a)=>n+a.len,0),cityEvents.map(e=>[e.name,e.route.len]),cityStarts]));
 await shot('start');

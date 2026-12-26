@@ -277,3 +277,49 @@ function cqHills({concrete,light,trim}){
   }
  }
 }
+
+// Traffic shares geometry and paint across ten variants, including the lamps.
+const cqFleet = [];
+function cqCommuter(index) {
+ const variant = index % 10;
+ if (!cqFleet[variant]) {
+  const car = new THREE.Group(), suv = variant >= 5;
+  const tint = [0xe3e7ef,0x23679a,0xe6a627,0x9e3041,0x838996][variant%5];
+  const paint = new THREE.MeshPhongMaterial({color:tint,envMap:probeRT.texture,reflectivity:.27});
+  const glass = basic(0x142233,{envMap:probeRT.texture,reflectivity:.45});
+  const roof = suv ? 1.68 : 1.42;
+  const top = suv ? 1.53 : 1.04;
+  rounded(car,paint,0,.62,0,1.89,.68,4.55,.19);
+  rounded(car,paint,0,roof,.24,1.49,.095,top*2,.04);
+  const section = (z,width,height) => [
+   [-width,.89,z],[-width+.11,height,z],[width-.11,height,z],[width,.89,z]
+  ];
+  skin(car,glass,[section(-1.49,.87,.94),section(.24-top,.84,roof),
+   section(.24+top,.84,roof),section(2,.86,.94)]).material.side=THREE.DoubleSide;
+  box(car,black,0,.44,2.25,1.68,.14,.035);
+  box(car,black,0,.54,-2.26,1.41,.2,.035);
+  box(car,ledWhite,0,.6,2.28,.4,.105,.016);
+  box(car,lensRed,0,.82,2.266,1.65,.086,.04);
+  for(const side of [-1,1]){
+   box(car,scarlet,side*.62,.84,2.29,.49,.057,.035);
+   box(car,scarlet,side*.821,.79,2.284,.065,.135,.03);
+   box(car,ledWhite,side*.647,.78,-2.268,.46,.064,.035);
+   box(car,paint,side*.79,(roof+.89)/2,.13,.116,roof-.89,.12);
+   box(car,paint,side*.94,1.01,-.82,.21,.11,.16);
+   for(const z of [-1.44,1.44]){
+    const wheel=mesh(new THREE.CylinderGeometry(.344,.344,.21,16),black,car);
+    wheel.rotation.z=Math.PI/2;wheel.position.set(side*.87,.344,z);
+    const rim=mesh(new THREE.CylinderGeometry(.218,.218,.021,12),satin,car);
+    rim.rotation.z=Math.PI/2;rim.position.set(side*.976,.344,z)
+   }
+  }
+  weldGroup(car);
+  const shade=mesh(new THREE.PlaneGeometry(2.9,5.7),carShadow,car);
+  shade.rotation.x=-Math.PI/2;shade.position.y=.018;
+  cqFleet[variant]=car
+ }
+ const copy=cqFleet[variant].clone();
+ copy.rotation.order='YXZ';
+ scene.add(copy);
+ return copy
+}

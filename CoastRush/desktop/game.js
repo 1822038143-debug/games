@@ -26,13 +26,20 @@ function view(dt,reset=false){
  spot.y=max(spot.y+.95,y+height+(spot.y-y)*.65);
  target.y=y+activeSpec.ride*.55+[-.23,.32,.96,.68][camMode]+(target.y-y)*.68;
  spot.y+=speed*(p.gravel?.048:p.grass?.068:.011)*sin(time*71);
+ $('hud').classList.toggle('inCabin',camMode===3);
  player.driverHead.visible=camMode!==3;player.glass.opacity=camMode===3?.028:.84;
  if(camMode===3){
- spot.copy(player.root.localToWorld(new V(-.356,activeSpec.eye,.113)));
- target.copy(player.root.localToWorld(new V(-.356,activeSpec.eye-.352,-19)));
+ const seatX=player.steering.position.x,seatZ=activeSpec.id==='su7-ultra'?.212:.113;
+ spot.copy(player.root.localToWorld(new V(seatX,activeSpec.eye,seatZ)));
+ // Align the optical axis with the chassis heading, independent of body roll.
+ target.set(spot.x+19*sin(p.h),spot.y+19*Math.tan(player.root.rotation.x)-.88,spot.z-19*cos(p.h));
  camera.fov=66+speed*7;camera.updateProjectionMatrix();
  }
- camera.position.copy(spot);camera.lookAt(target);if(camMode>=2)camera.rotateY(-glance);camera.updateMatrixWorld();sky.position.copy(spot);
+ if(chongqing && p.chassis)cqCamera(spot,target,p.chassis);
+ camera.position.copy(spot);camera.lookAt(target);
+ if(camMode>=2)camera.rotateY(-glance);
+
+ camera.updateMatrixWorld();sky.position.copy(spot);
 }
 const banner=basic(0xffffff,{map:texture(128,768,(c,w,h)=>{
  c.fillStyle='#ffda13';c.fillRect(0,0,w,h);c.fillStyle='#111929';c.fillRect(0,0,w,78);
@@ -55,7 +62,10 @@ function placeGate(g,group=gate){
 let input={gas:0,brake:0,left:0,right:0,slide:0,boost:0},mode='free',paused=false,checkpoint=0,time=0,countdown=0,penalty=0,drift=0,notice=0,best=0,finished=false;
 try{best=+localStorage.getItem(recordKey)||0}catch{}
 // The starting grid has four opponent slots, independent of garage size.
-const gridSlots=[
+const gridSlots=tokyo?[
+ {lane:1.55,d:0,pace:.985},{lane:-1.55,d:8,pace:.965},
+ {lane:1.55,d:8,pace:.94},{lane:-1.55,d:16,pace:.91}
+]:[
  {lane:-1.8,d:0,pace:.985,rally:.88},{lane:4.8,d:7,pace:.965,rally:.81},
  {lane:-4.7,d:9,pace:.94,rally:.74},{lane:0,d:16,pace:.91,rally:.91}
 ];
@@ -87,6 +97,7 @@ function begin(race){
  if(mountain)$('hud').classList.remove('flying');
  if(rally)stageStart();
  if(cityMode){
+  if(chongqing){cqAdapt=0;cqNextMirror=0;if(race)cqQuiet=false}
   gates=race?cityEvents[cityEvent].gates:ringGates;resetTraffic();
   if(race&&cityEvent===4)setCityWeather(3,false);
   flashAt=7;echoAt=Infinity;
@@ -95,7 +106,8 @@ function begin(race){
  if(muchen)best=0;
  mode=race?'race':'free';paused=finished=false;
  time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
- p=driver(0,1.8);if(cityMode&&race)Object.assign(p,sample(0,cityEvents[cityEvent].route,1.8));clearKeys();view(0,true);pose(player,p,0);
+ const startLane=tokyo?-1.55:1.8;
+ p=driver(0,startLane);if(cityMode&&race)Object.assign(p,sample(0,cityEvents[cityEvent].route,startLane));clearKeys();view(0,true);pose(player,p,0);
  for(let [i,r] of rivals.entries()){
  r.model.root.visible=race;r.d=gridSlots[i].d;r.v=0;r.done=false;r.push=0;
  r.route=rally?stages[i%2]:cityMode?cityEvents[cityEvent].route:main;
@@ -280,7 +292,7 @@ function mapDraw(){
  }
  if(cityMode){
   if(chongqing)cqWaterMap(c,x=>x,s=>-s,p.x-250,p.x+250);
-  for(let a of avenues)route(a,(chongqing?a.street===5:a.street>=7)?'#51dcee':'#a3b9cc',a===main?14:9);
+  for(let a of avenues)route(a,(chongqing||tokyo?a.street===5:a.street>=7)?'#51dcee':'#a3b9cc',a===main?14:9);
   if(racing())route(cityEvents[cityEvent].route,'#ffce28',8)
  }else for(let a of roads)route(a,'#fafbff98',a===main?13:7);
  if(rally){
@@ -372,25 +384,32 @@ function silence(){if(ctx)master.gain.setTargetAtTime(0,ctx.currentTime,.035)}
 function sound(){
  if(!ctx){
  ctx=new AudioContext();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
- if(rally){
+ if(rally||chongqing){
  const echo=ctx.createDelay(.5),repeat=ctx.createGain(),muffle=ctx.createBiquadFilter();
  echo.delayTime.value=.116;repeat.gain.value=.29;muffle.frequency.value=2500;
  tunnelSend=ctx.createGain();tunnelSend.gain.value=0;
  master.connect(tunnelSend).connect(echo).connect(muffle).connect(ctx.destination);
  muffle.connect(repeat).connect(echo)
  }
+ const data=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),buffer=data.getChannelData(0);
+ for(let i=0;i<buffer.length;i++)buffer[i]=Math.random()*2-1;
+ const noise=ctx.createBufferSource();noise.buffer=data;noise.loop=true;
+ if(chongqing)cqSoundBank(noise);
+ else{
+  const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1340;
+  noiseGain=ctx.createGain();noise.connect(filter).connect(noiseGain).connect(master)
+ }
+ noise.start();
  for(let i=0;i<3;i++){
  let o=ctx.createOscillator(),gain=ctx.createGain();o.type=i?'triangle':'sawtooth';
- gain.gain.value=[.29,.35,.16][i];o.connect(gain);gain.connect(master);o.start();osc.push(o)
+ gain.gain.value=[.29,.35,.16][i];o.connect(gain);gain.connect(chongqing?cqMix.motor:master);o.start();osc.push(o)
  }
- let data=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),buffer=data.getChannelData(0);for(let i=0;i<buffer.length;i++)buffer[i]=Math.random()*2-1;
- let noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1340;noise.buffer=data;noise.loop=true;
- noiseGain=ctx.createGain();noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start()
  }
  ctx.resume();enabled=!enabled;$('wave').setAttribute('d',enabled?'M16 8q4 4 0 8M19 5q7 7 0 14':'m16 9 6 6m0-6-6 6');if(!enabled)silence()
 }
 function audio(){
  if(!enabled||paused)return;
+ if(chongqing)return cqAudio(ctx.currentTime,abs(p.v)*3.6);
  let v=abs(p.v)*3.6,rpm=activeSpec.electric?66+v*2.4:activeSpec.rev*(34+min(54,v*1.12)+v%(activeSpec.limit/activeSpec.gears*1.07)*1.4),now=ctx.currentTime;
  if(tunnelSend)tunnelSend.gain.setTargetAtTime(tubeAt(p.x,p.s)?.34:0,now,.09);
  if(electricAudio!==!!activeSpec.electric){
@@ -421,6 +440,7 @@ onkeydown=e=>{
  if(paused)return;
  if(k==='KeyN'){toggleDayNight();return}
  if(k==='KeyH'){changeWeather();return}
+ if(chongqing && k==='KeyI'){cqToggle();return}
  if(k==='KeyC'){camMode=(camMode+1)%4;view(0,true)}
  if(k==='KeyR')recover();
  if(controls[k])input[controls[k]]=1
@@ -447,7 +467,19 @@ function draw(dt){
   $('hud').classList.add('flying');
   poseFlight(player,p);flightView();audio();renderer.render(scene,camera);return
  }
- effects(dt);view(dt);if(cityMode)stormFrame(dt);if(rally||cityMode)updateDetail(player.root.position);if(rally)tunnelLighting();refreshLightField();hud();if(mountain)mountainHUD();if(rally)stageHUD();audio();if(campus)renderLake();updatePavement();renderer.render(scene,camera)
+ effects(dt);view(dt);
+ if(cityMode)stormFrame(dt);
+ if(rally||cityMode)updateDetail(player.root.position);
+ if(rally)tunnelLighting();
+ refreshLightField();
+ if(!cqQuiet || racing())hud();
+ if(mountain)mountainHUD();
+ if(rally)stageHUD();
+ audio();
+ if(campus)renderLake();
+ updatePavement();
+ if(chongqing)cqFrame(dt);
+ renderer.render(scene,camera)
 }
 function frame(now){
  requestAnimationFrame(frame);
@@ -470,7 +502,17 @@ if(mapId==='rally'&&new URLSearchParams(location.search).get('preview')==='songy
  setBranch(0);p=driver(9000);view(0,true);
  tell('松云垭口 · 南线 9.00 km',2)
 }
-draw(0);document.addEventListener("DOMContentLoaded",()=>{$("loading").remove();requestAnimationFrame(frame)},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{
+ if($('loadStatus').dataset.failed)return;
+ $('loadStatus').textContent='正在绘制'+activeMap.title+'…';
+ requestAnimationFrame(()=>{
+  draw(0);
+  previous=performance.now();
+  $('loading').remove();
+  window.removeEventListener('error',showLoadError,true);
+  requestAnimationFrame(frame)
+ })
+},{once:true});
 
 
 

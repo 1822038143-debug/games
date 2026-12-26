@@ -7,7 +7,27 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="view"><div id="loading" style="position:fixed;z-index:8;inset:0;background:#142238;display:grid;place-content:center;text-align:center;font:italic 900 32px Arial">COAST RUSH<small style="font:16px Microsoft Yahei;color:#ffdb29;margin-top:14px">正在加载赛道…</small></div></div>
+<div id="view"><div id="loading" style="position:fixed;z-index:20;inset:0;background:#142238;display:grid;place-content:center;text-align:center;font:italic 900 32px Arial">COAST RUSH<small id="loadStatus" role="status" style="font:16px Microsoft Yahei;color:#ffdb29;margin:14px 20px;max-width:36em">正在读取游戏资源…</small></div></div>
+<script>
+function showLoadError(event){
+ const status=document.getElementById('loadStatus');
+ if(!status || status.dataset.failed)return;
+ const script=event.target instanceof HTMLScriptElement;
+ if(!script && !(event instanceof ErrorEvent))return;
+ status.dataset.failed='true';
+ const source=script?event.target.src.split('/').pop():'';
+ status.textContent=script?'无法读取 '+source+'。请确认游戏文件完整，或打开单文件离线版。':
+  '游戏启动失败。'+(event.message||'请重新打开游戏。');
+ if(script && location.protocol==='file:' && !document.documentElement.dataset.storm){
+  const offline=document.createElement('a');
+  offline.href='../CoastRush.html'+location.search+location.hash;
+  offline.style.cssText='display:block;color:white;margin-top:16px';
+  offline.textContent='打开 CoastRush.html 离线版';
+  status.append(offline)
+ }
+}
+window.addEventListener('error',showLoadError,true);
+</script>
 <div id="hud">
 <header><div class="brand"><i></i>COAST<span>RUSH</span></div>
 <div class="event"><strong id="mode">自由驾驶</strong><span id="info">晴湾海岸</span></div>
@@ -30,7 +50,7 @@
 <div class="guide">W / ↑ 加速　 S / ↓ 刹车或倒车　 A D / ← → 转向<br>空格 漂移　 Shift <span class="boostName">氮气</span>　 R 回到路面　 C 切换视角<br>Q / E 左右看　 Tab 地图　 H 路面<br>M 音效　 Esc 暂停　 Enter 开始比赛</div><small style="font-size:11px;color:#b7c1d1">Ferrari 458 Italia · vicent091036 / Three.js　环境 · Poly Haven</small>
 </div></div>
 <script src="../vendor/three.min.js"></script>
-<script src="routes.js"></script><script src="specs.js"></script><script src="muchen.js"></script><script src="passes.js"></script><script src="mountain.js"></script><script src="chongqing.js"></script><script src="maps.js"></script><script src="drive.js"></script><script src="urban.js"></script><script src="../textures.js"></script><script src="../asphalt.js"></script><script src="../sky-1.js"></script><script src="../sky-2.js"></script><script src="../sky-3.js"></script><script src="../sky-4.js"></script><script src="lighting.js"></script><script src="world.js"></script><script src="tunnels.js"></script><script src="songyun.js"></script><script src="highland.js"></script><script src="mountain-world.js"></script><script src="campus.js"></script><script src="../vehicle.js"></script><script src="car.js"></script><script src="sportback.js"></script><script src="models.js"></script><script src="su7.js"></script><script src="stage.js"></script><script src="streets.js"></script><script src="cq-world.js"></script><script src="tokyo.js"></script><script src="beijing.js"></script><script src="weather.js"></script><script src="environment.js"></script><script src="game.js"></script>
+<script src="routes.js"></script><script src="specs.js"></script><script src="muchen.js"></script><script src="passes.js"></script><script src="mountain.js"></script><script src="chongqing.js"></script><script src="maps.js"></script><script src="drive.js"></script><script src="urban.js"></script><script src="../textures.js"></script><script src="../asphalt.js"></script><script src="../sky-1.js"></script><script src="../sky-2.js"></script><script src="../sky-3.js"></script><script src="../sky-4.js"></script><script src="lighting.js"></script><script src="world.js"></script><script src="tunnels.js"></script><script src="songyun.js"></script><script src="highland.js"></script><script src="mountain-world.js"></script><script src="campus.js"></script><script src="../vehicle.js"></script><script src="car.js"></script><script src="sportback.js"></script><script src="models.js"></script><script src="su7.js"></script><script src="stage.js"></script><script src="streets.js"></script><script src="cq-world.js"></script><script src="tokyo.js"></script><script src="weather.js"></script><script src="beijing.js"></script><script src="environment.js"></script><script src="cq-ride.js"></script><script src="game.js"></script>
 <script src="atlas.js"></script><script src="garage.js"></script><script src="city-ui.js"></script></body></html>
 
 

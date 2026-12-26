@@ -21,6 +21,21 @@ const {chromium}=require(require.resolve('playwright',{paths:modules}));
   url.search='?map=coast';
   await page.goto(url.href);
   await page.waitForFunction(()=>!document.getElementById('loading'));
+  assert.ok(await page.evaluate(()=>{
+   const mask=carShadow.map.image;
+   const alpha=mask.getContext('2d').getImageData(0,0,mask.width,mask.height).data.filter((_,i)=>i%4===3);
+   if(alpha[0]!==0||new Set(alpha).size<64||!carShadow.transparent||carShadow.depthWrite)return false;
+   return roster.every(model=>{
+    if(!model.root.children.some(o=>o.material===carShadow))return false;
+    const state=driver();
+    for(const steer of [1,-1,0]){
+     state.steer=steer;
+     for(let i=0;i<60;i++)pose(model,state,1/60);
+     if(abs(model.steering.rotation.z+steer*3*Math.PI)>.001)return false
+    }
+    return true
+   })
+  }),'soft shadow and steering travel on every vehicle');
   await press('g');await press('Digit6');
   assert.equal(await page.locator('#gName').textContent(),'SU7 Ultra');
   assert.ok(await page.evaluate(()=>preview===5&&roster[preview].wheels.length===4&&roster[preview].jets.length===0));
@@ -56,6 +71,10 @@ const {chromium}=require(require.resolve('playwright',{paths:modules}));
   await shot('coast');
   for(let i=0;i<3;i++)await press('c');
   await page.waitForFunction(()=>camMode===3&&!player.driverHead.visible);
+  assert.ok(await page.evaluate(()=>{
+   const forward=camera.getWorldDirection(new V());
+   return abs(delta(atan2(forward.x,-forward.z)-p.h))<.001
+  }),'cockpit follows the vehicle heading');
   await shot('cockpit');
   await press('Enter');await press('g');await press('1');await press('Enter');
   assert.ok(await page.evaluate(()=>racing()&&activeIndex===0&&rivals.some(r=>r.model.spec.electric)&&rivals.every(r=>Number.isFinite(r.point.x+r.point.s+r.pace))));

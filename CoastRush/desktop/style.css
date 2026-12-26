@@ -81,3 +81,40 @@
 @media(max-height:800px){.atlasBody{gap:5px;padding:15px}.atlasBody button,#destinations button{padding:8px 12px}.atlasBody h2,.atlasBody p{margin:4px 0}}
 #hud.flying #map,#hud.flying #meter{display:none}
 #hud.flying #roadbook{top:auto;bottom:7%;border-color:#ffda2c}
+
+#cqToggle{width:auto;padding:0 14px;border-radius:24px;background:#103348;color:#9cf6ff;border:1px solid #528a9b;font-size:14px}
+#cqToggle:hover{color:#112132;background:#ffdb29}
+#cqHint{display:none}
+#hud.cqQuiet :is(header,#meter,#map,#prompt){display:none}
+#hud.cqQuiet nav button:not(#routes,#cqToggle){display:none}
+.cqDrive #routes{color:#142236;background:#ffdc36;font-weight:800}
+.cqDrive #routes:hover{background:white}
+.cqDrive .tips{display:none}
+.cqDrive:not(.cqQuiet) #cqHint{
+ display:block;position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
+ padding:7px 12px;background:#041324b8;border-radius:6px;max-width:50vw;
+ text-align:center;font-size:clamp(11px,1vw,15px);line-height:1.55;color:#eff6ff
+}
+.cqDrive #prompt{bottom:max(9%,70px)}
+.cqCockpit #meter{
+ display:flex;align-items:center;justify-content:center;gap:9px;
+ bottom:1.8%;width:auto;container-type:normal;background:#061523e8;
+ border-left:3px solid #ffdb29;border-radius:5px;padding:5px 13px
+}
+.cqCockpit #meter :is(#dial,.bar){display:none}
+.cqCockpit #meter :is(#gear,#speed,.unit){position:static;width:auto;letter-spacing:normal}
+.cqCockpit #gear{font:800 14px/24px Arial;min-width:24px}
+.cqCockpit #speed{font:italic 900 clamp(26px,4vh,42px)/1 Arial;-webkit-text-stroke:0;padding:0}
+.cqCockpit .unit{font-size:11px;color:#cde7ff}
+@media(max-width:1150px){nav:has(#cqToggle){max-width:62vw;flex-wrap:wrap;justify-content:flex-end;gap:5px}}
+@media(max-width:760px),(pointer:coarse){
+ .cqDrive:not(.cqQuiet) #cqHint{bottom:auto;top:38%;left:2%;transform:none;max-width:160px;text-align:left}
+ .cqDrive #prompt{bottom:24%}
+ .cqCockpit #meter{bottom:22%}
+}
+
+@media(min-width:851px) and (min-height:570px) and (pointer:fine){
+ #hud.inCabin #prompt{top:29%;bottom:auto;left:3.5%;transform:none;text-align:left}
+ #hud.inCabin #go{font-size:14px;padding:8px 13px}
+ #hud.inCabin #prompt .tips{position:fixed;bottom:2%;left:50%;transform:translateX(-50%)}
+}

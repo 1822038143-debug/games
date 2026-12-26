@@ -7,7 +7,7 @@ function setCityWeather(n,persist=true){
  cityWeather=n;nightMode=n!==0;
  cityGrip=[1,1,.90,.76][n];
  wetUniforms.rainGloss.value=+(n>=2);
- scene.fog.density=n===3?.00465:chongqing?.00083:.00142;
+ scene.fog.density=n===3?(chongqing?.00194:.00465):chongqing?.00083:.00142;
  applyEnvironment();
  if(persist){
   saveItem(cityPrefix+'sky',n);saveItem(cityPrefix+'weather',+(n>=2))
@@ -16,24 +16,173 @@ function setCityWeather(n,persist=true){
  flashAt=typeof time==='number'?time+7:7;echoAt=Infinity;
  if(typeof cityControls==='function')cityControls()
 }
+// Periodic world-space rain. The volume follows the camera, but turning
+// the car never rotates the falling drops. Both vertices share one seed.
 function createStorm(){
- const points=new Float32Array(2400*6),geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.BufferAttribute(points,3).setUsage(THREE.DynamicDrawUsage));
- const rain=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xb7d7ff,transparent:true,opacity:.33,depthWrite:false}));
- rain.frustumCulled=false;scene.add(rain);
- const mist=new Float32Array(680*3),sprayGeo=new THREE.BufferGeometry();
- sprayGeo.setAttribute('position',new THREE.BufferAttribute(mist,3));
- const map=texture(64,64,c=>{
-  const g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#ffffffa0');g.addColorStop(1,'#fff0');
-  c.fillStyle=g;c.fillRect(0,0,64,64)
- });
- const spray=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xb4d7ee,size:.68,map,transparent:true,opacity:.39,depthWrite:false}));
- spray.frustumCulled=false;scene.add(spray);
+ const count=12500,points=new Float32Array(count*6),ends=new Float32Array(count*2);
+ for(let i=0;i<count;i++){
+  for(let k=0;k<3;k++)points[i*6+k]=points[i*6+k+3]=Math.random();
+  ends[i*2+1]=1
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(points,3));
+ geo.setAttribute('tip',new THREE.BufferAttribute(ends,1));
+ const rain=new THREE.LineSegments(geo,new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  uniforms:{rainTime,cityHead,velocity:{value:new V()},deck:{value:new V()},flash:{value:0}},
+  vertexShader:`
+   attribute float tip;
+   uniform float rainTime,flash;
+   uniform vec3 velocity,deck;
+   uniform vec4 cityHead;
+   varying float opacity;
+   void main(){
+    float seed=fract(dot(position,vec3(91.7,37.8,51.3)));
+    float span=seed<.47?34.:86.;
+    float height=seed<.47?12.:23.;
+    float fall=8.+seed*6.;
+    float t=rainTime;
+    vec2 drift=vec2(t*1.8-1.2*cos(t*.83),.7*sin(t*.62));
+    vec2 delta=span*(fract(position.xz+(drift-cameraPosition.xz)/span)-.5);
+    vec2 xz=cameraPosition.xz+delta;
+    vec2 offset=xz-cityHead.xy;
+    float y=height*fract(position.y-t*fall/height);
+    vec3 drop=vec3(xz.x,deck.x+dot(offset,deck.yz)+y,xz.y);
+    vec3 wind=vec3(1.8+sin(t*.83),-fall,.434*cos(t*.62));
+    float exposure=.014+.022*fract(seed*57.);
+    vec3 trail=(wind-velocity)*exposure;
+    float range=length(delta);
+    float forward=dot(offset,cityHead.zw);
+    float across=abs(dot(offset,vec2(-cityHead.w,cityHead.z)));
+    float beam=smoothstep(2.,6.,forward)*(1.-smoothstep(14.,34.,forward))*
+     (1.-smoothstep(0.,2.6+max(0.,forward)*.14,across))*(1.-smoothstep(.8,3.,y));
+    float fade=smoothstep(1.5,4.,range)*(1.-smoothstep(.31,.5,range/span))*smoothstep(.0,.48,y);
+    opacity=fade*(.16+.39*fract(seed*17.)+.38*beam+flash)*mix(.07,.95,tip);
+    gl_Position=projectionMatrix*viewMatrix*vec4(drop+trail*(tip-1.),1.);
+   }`,
+  fragmentShader:`varying float opacity;
+   void main(){gl_FragColor=vec4(.69,.81,.96,opacity);}`
+ }));
+ // Keep airborne particles out of the road and body reflection passes.
+ camera.layers.enable(1);
+ rain.frustumCulled=false;rain.layers.set(1);scene.add(rain);
+ const mist=new Float32Array(760*3),size=new Float32Array(760),sprayGeo=new THREE.BufferGeometry();
+ for(const [key,array,n] of [['position',mist,3],['life',size,1]]){
+  sprayGeo.setAttribute(key,new THREE.BufferAttribute(array,n).setUsage(THREE.DynamicDrawUsage))
+ }
+ const spray=new THREE.Points(sprayGeo,new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{scale:{value:0}},
+  vertexShader:`attribute float life;uniform float scale;varying float alpha;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.);
+    alpha=(1.-life)*.17*smoothstep(1.5,3.,-p.z);
+    gl_PointSize=clamp(scale*(.08+.88*life)/max(1.,-p.z),1.,110.);
+    gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`varying float alpha;
+   void main(){
+    vec2 uv=gl_PointCoord-.5;
+    float soft=max(0.,1.-4.*dot(uv,uv));
+    gl_FragColor=vec4(.65,.75,.86,alpha*soft*soft);
+   }`
+ }));
+ spray.frustumCulled=false;spray.layers.set(1);scene.add(spray);
  const glass=document.createElement('canvas');glass.width=1360;glass.height=780;glass.id='windshield';
  glass.style.cssText='pointer-events:none;position:absolute;inset:0;width:100%;height:100%';
  $('view').append(glass);
- return {rain,points,mist,spray,glass,age:0}
+ return {rain,spray,mist,size,glass,drops:[],blade:null}
 }
+
+function updateSpray(speed){
+ const {spray,mist,size}=stormFx;
+ let k=0;
+ function splash(a,v){
+  if(v<4||k>=size.length||hypot(p.x-a.x,p.s-a.s)>75||cityShelter(a))return;
+  const y=deckY(a),c=cos(a.h),s=sin(a.h),count=min(138,Math.floor((v-4)*6));
+  for(let i=0;i<count&&k<size.length;i++){
+   const life=(rainTime.value*(1.7+.42*cos(i*43))+i*.618034)%1;
+   const z=-1.5-life*min(9,v*.23),x=(i%2?1:-1)*(.86+life*(.32+sin(i*18)*.76));
+   const lift=life*(1-life)*min(4,v*.095)*(.68+.52*cos(i*8));
+   mist[3*k]=a.x+x*c+z*s;
+   mist[3*k+1]=y+.18+lift+life*.22+z*(a.rise||0)*cos(a.h-(a.axis??a.h));
+   mist[3*k+2]=-a.s+x*s-z*c;
+   size[k++]=life
+  }
+ }
+ splash(p,speed);
+ if(racing()){for(const r of rivals)if(!r.done)splash(r.point,r.v)}
+ else for(const a of traffic)if(a.root.visible)splash(a.q,a.v);
+ spray.material.uniforms.scale.value=renderer.domElement.height*.8;
+ spray.geometry.setDrawRange(0,k);
+ spray.geometry.attributes.position.needsUpdate=spray.geometry.attributes.life.needsUpdate=true
+}
+
+// Bake the rim, highlight and dark cap once. The same wet glass and blade
+// sweep are used in all cities, independent of the road's weather settings.
+function rainBead(){
+ const bead=document.createElement('canvas');
+ bead.width=bead.height=48;
+ const c=bead.getContext('2d');
+ const g=c.createRadialGradient(24,29,2,24,24,22);
+ for(const [at,tone] of [[0,'#bbcfea18'],[.65,'#06193445'],[.89,'#03132996'],[1,'#98bade18']])g.addColorStop(at,tone);
+ c.fillStyle=g;c.fillRect(0,0,48,48);
+ c.lineCap='round';
+ for(const [r,a,b,w,tone] of [[18,.53,2.38,3,'#cce8ffd0'],[17,3.86,4.29,5,'#ffffffd4'],[14,.93,1.72,2,'#edfaff8c']]){
+  c.beginPath();c.strokeStyle=tone;c.lineWidth=w;c.arc(24,24,r,a,b);c.stroke()
+ }
+ return bead
+}
+function windshieldFrame(fx,dt,speed){
+ const c=fx.glass.getContext('2d'),flow=min(1,speed/50);
+ const angle=-2.95+2.4*(.5-.5*cos(rainTime.value*6.7));
+ const prev=fx.blade??angle,low=min(prev,angle)-.018,high=max(prev,angle)+.018;
+ const pivots=[602,1170],bottom=534;
+ c.clearRect(0,0,1360,780);c.save();
+ c.beginPath();c.moveTo(116,0);c.lineTo(1360,0);c.lineTo(1360,468);
+ c.lineTo(448,485);c.closePath();c.clip();
+ if(!fx.bead)fx.bead=rainBead();
+ if(!fx.drops.length){
+  for(let i=0;i<980;i++)fx.drops.push({age:0})
+ }
+ c.lineCap='round';
+ for(const drop of fx.drops){
+  if(drop.age<=0){
+   drop.x=Math.random()*1360;drop.y=Math.random()*490;
+   drop.size=.85+Math.random()**3*4.4;
+   drop.age=1.5+Math.random()*4;
+   drop.delay=fx.blade===null?0:.06+Math.random()*.45;
+   drop.bias=Math.random()-.5
+  }
+  if(drop.delay>0){drop.delay-=dt;continue}
+  const r=drop.size;
+  const dx=flow*(drop.x-680)*.105*r+drop.bias*r;
+  const dy=max(0,r*r-3)*(3-10*flow);
+  drop.age-=dt;drop.x+=dt*dx;drop.y+=dt*dy;
+  for(const x of pivots){
+   const a=atan2(drop.y-bottom,drop.x-x),d=hypot(drop.x-x,drop.y-bottom);
+   if(a>low&&a<high&&d>104&&d<490)drop.age=0
+  }
+  if(drop.age<=0)continue;
+  c.globalAlpha=min(1,drop.age*4)*(.65+.065*r);
+  if(r>3.3){
+   c.lineWidth=r*.57;c.strokeStyle='#d5efff31';
+   c.beginPath();c.moveTo(drop.x,drop.y);c.lineTo(drop.x-dx*.105,drop.y-dy*.105);c.stroke()
+  }
+  const stretch=1+.04*r+flow*.16;
+  c.drawImage(fx.bead,drop.x-r,drop.y-r*stretch,r*2,r*2*stretch)
+ }
+ c.globalAlpha=1;
+ for(const x of pivots){
+  c.save();c.translate(x,bottom);c.rotate(angle);
+  for(const [from,to,width,tint] of [[0,317,6,'#16202b'],[105,490,8,'#080f19'],[109,487,1,'#74869a']]){
+   const y=width===1?-3:0;
+   c.beginPath();c.strokeStyle=tint;c.lineWidth=width;c.moveTo(from,y);c.lineTo(to,y);c.stroke()
+  }
+  c.restore()
+ }
+ c.restore();fx.blade=angle
+}
+
 function cityShelter(q){
  const hit=cityMatch(q.x,q.s,q.lift||0);
  if(!hit)return false;
@@ -67,52 +216,25 @@ function stormAudio(active){
  if(!active)thunder.gain.setTargetAtTime(0,now,.08)
 }
 function stormFrame(dt){
- const active=cityWeather===3&&!cityShelter(p);
- stormWet.value=+active;rainTime.value=time;
+ if(chongqing)cqCovered=cityShelter(p);
+ const active=cityWeather===3&&!(chongqing?cqCovered:cityShelter(p));
+ stormWet.value=+active;rainTime.value+=dt;
  stormAudio(active);
  if(!stormFx&&!active)return;
  if(!stormFx)stormFx=createStorm();
- const {rain,points,spray,mist,glass}=stormFx;
+ const {rain,spray,glass}=stormFx;
  rain.visible=spray.visible=active;glass.hidden=!active||camMode!==3;
+ if(glass.hidden){stormFx.blade=null;stormFx.drops.length=0}
  if(!active){if(nightMode)scene.fog.color.setHex(0x131c36);return}
  if(time>=flashAt){echoAt=time+1.35;flashAt=time+9+Math.random()*9}
  const t=time-echoAt+1.35,f=t>0&&t<.37?(.6+.4*cos(46*t))*exp(-7*t):0;
  scene.fog.color.setRGB(.014+.47*f,.025+.52*f,.06+.65*f);
- const v=abs(p.v),dx=sin(p.h),ds=cos(p.h),base=deckY(p);
- stormFx.age=(stormFx.age+dt*v/89)%1;
- for(let i=0;i<points.length;i+=6){
-  const a=((i*.618034+time*.031)%1-.5)*62,b=((i*.071489+12000-stormFx.age)%1)*89-14;
-  points[i]=p.x+a*ds+b*dx;
-  points[i+1]=base+((i*.74831+3000-time*1.29)%1)*29;
-  points[i+2]=-p.s+a*dx-b*ds;
-  points[i+3]=points[i]+.09-dx*v*.008;points[i+4]=points[i+1]-.62;points[i+5]=points[i+2]+ds*v*.008
- }
- rain.geometry.attributes.position.needsUpdate=true;
- let k=0;
- function splash(a,speed){
-  if(speed<5||k>=mist.length||hypot(p.x-a.x,p.s-a.s)>85)return;
-  const y=deckY(a);
-  for(let i=0;i<110&&k<mist.length;i++){
-   const life=(time*2.5+i*.618)%1,z=-1.5-life*min(6,speed*.16),x=(i%2?1:-1)*(.9+life*sin(i*18)*.72);
-   mist[k++]=a.x+x*cos(a.h)+z*sin(a.h);mist[k++]=y+.14+life*(.61+.49*cos(i*8));mist[k++]=-a.s+x*sin(a.h)-z*cos(a.h)
-  }
- }
- splash(p,v);
- if(racing()){for(const r of rivals)if(!r.done)splash(r.point,r.v)}
- else for(const a of traffic)if(a.root.visible)splash(a.q,a.v);
- spray.geometry.setDrawRange(0,k/3);spray.geometry.attributes.position.needsUpdate=true;
- if(!glass.hidden){
-  const c=glass.getContext('2d');c.clearRect(0,0,1360,780);
-  c.save();c.beginPath();c.moveTo(284,238);c.lineTo(1130,173);c.lineTo(1340,449);c.lineTo(1091,483);c.lineTo(354,503);c.closePath();c.clip();
-  const angle=-2.83+2.25*(.5-.5*cos(time*7));
-  for(let i=0;i<450;i++){
-   const x=(.5+.5*sin(i*23.42)*cos(i*.0047))*1360,y=(sin(i*871.48)*3700+4200+time*(31+i%9))%700;
-   if(x>128&&x<1230&&y>125&&abs(atan2(y-706,x-(x<680?526:1024))-angle)<.52)continue;
-   c.strokeStyle='#bfdfff88';c.lineWidth=1.15;c.beginPath();c.ellipse(x,y,1+i%3,2+i%5,.23,0,TAU);c.stroke()
-  }
-  for(const x of [526,1024]){
-   c.strokeStyle='#091222';c.lineWidth=10;c.lineCap='round';c.beginPath();c.moveTo(x,721);c.lineTo(x+cos(angle)*493,721+sin(angle)*493);c.stroke()
-  }
-  c.restore()
- }
+ const v=abs(p.v),dx=sin(p.h),ds=cos(p.h),uniforms=rain.material.uniforms;
+ const gradeX=(deckY(p,p.x+1,p.s)-deckY(p,p.x-1,p.s))*.5;
+ const gradeS=(deckY(p,p.x,p.s+1)-deckY(p,p.x,p.s-1))*.5;
+ uniforms.deck.value.set(deckY(p)+.08,gradeX,-gradeS);
+ uniforms.velocity.value.set(p.v*dx+p.side*ds,p.v*(gradeX*dx+gradeS*ds),-p.v*ds+p.side*dx);
+ uniforms.flash.value=f;
+ updateSpray(v);
+ if(!glass.hidden)windshieldFrame(stormFx,dt,v)
 }

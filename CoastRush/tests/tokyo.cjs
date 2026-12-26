@@ -12,6 +12,21 @@ const {chromium}=require(require.resolve('playwright',{paths:[__dirname,process.
   await page.waitForFunction(()=>typeof cityEvents!=='undefined'&&document.getElementById('cityButton')&&!document.getElementById('loading'),null,{timeout:60000});
   await page.evaluate(()=>{paused=true});
   assert.deepEqual(await page.evaluate(()=>[mapId,cityEvents.length,cityStarts.length,cityWeather,nightMode]),['tokyo',6,8,1,true]);
+  const weather=await page.evaluate(()=>{
+   const previous=camMode;
+   camMode=3;
+   const frames=[3,0,1].map(n=>{
+    setCityWeather(n,false);draw(.035);
+    return [streetHalos.visible,streetBulbs.color.getHexString(),stormFx.rain.visible,stormFx.spray.visible,!stormFx.glass.hidden]
+   });
+   camMode=previous;view(0,true);draw(0);
+   return frames
+  });
+  assert.deepEqual(weather,[
+   [true,'ffffff',true,true,true],
+   [false,'626d7c',false,false,false],
+   [true,'ffffff',false,false,false]
+  ]);
   await page.keyboard.press('b');
   assert.ok(await page.evaluate(()=>!$('cityPanel').hidden));
   const menuShot=path.join(os.tmpdir(),'coastrush-tokyo-route-map.png');await page.screenshot({path:menuShot,fullPage:false});

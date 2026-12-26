@@ -75,3 +75,61 @@ function buildChongqingNetwork(){
  start('解放碑',2,-935,8);start('朝天门',4,1510,964);start('江北嘴',0,0,790,1);
  start('南山脚下',5,-1064,-1540);cqStarts.push(['南山之巅',5,avenues[5].len*.5])
 }
+
+// Fixed-step handling for the Chongqing pilot. Forces are per unit mass, in m/s².
+// Keep state on the driver so a restart or recovery also resets suspension travel.
+function cqHandling(car, spec, dt, grip, request, steering) {
+ const speed = abs(car.v);
+ const chassis = car.chassis ??= {
+  yaw:0, pitch:0, roll:0, pitchRate:0, rollRate:0, heave:0, heaveRate:0,
+  load:0, slip:0, travel:[0,0,0,0]
+ };
+ const wet = 1 - grip;
+ const adhesion = 1 - wet * (1 + .22 * clamp((speed - 23) / 34, 0, 1));
+ // Keyboard steering needs enough authority to change lanes while accelerating.
+ // Fade the extra assistance at motorway speeds to keep short taps controllable.
+ const assist = clamp((55-speed)/35,0,1);
+ const cornerLimit = (18 + 4 * assist) * Math.sqrt(spec.grip) * Math.sqrt(adhesion);
+ const braking = request * car.v < 0;
+ const driveLimit = (braking ? spec.stop : spec.power + (car.firing ? spec.nitro : 0)) * adhesion;
+ // Share traction between acceleration and cornering. Retain steering authority
+ // under full braking to approximate ABS with digital pedal inputs.
+ const demand = abs(steering * car.v) / cornerLimit;
+ const pedal = min(1, abs(request) / driveLimit);
+ const lateral = cornerLimit * Math.sqrt(1 - (braking ? .32 : .18) * pedal * pedal);
+ const available = driveLimit * Math.sqrt(1 - (braking ? .42 : .72) * min(1, demand) ** 2);
+ const acceleration = clamp(request, -available, available);
+ const yawLimit = lateral / max(1, speed);
+ const target = clamp(steering, -yawLimit, yawLimit) * (1 + .55 * car.drift * spec.slip);
+ const response = (25 + spec.steering * 6) * adhesion / (1 + .65 * spec.ride);
+ chassis.yaw = mix(chassis.yaw, target, 1 - exp(-dt * response));
+ chassis.slip = clamp(demand + .24 * pedal - .78, 0, 1);
+ chassis.load = acceleration / driveLimit;
+
+ // Damped body motion. Positive local X rotation lifts the nose.
+ const lateralForce = chassis.yaw * car.v;
+ const compliance = (1 + spec.ride) * (spec.electric ? .83 : 1);
+ const pitch = clamp(acceleration * .0024 * compliance, -.065, .055);
+ const roll = clamp(lateralForce * .004 * compliance, -.083, .083);
+ chassis.pitchRate += ((pitch - chassis.pitch) * 148 - chassis.pitchRate * 17) * dt;
+ chassis.rollRate += ((roll - chassis.roll) * 118 - chassis.rollRate * 15) * dt;
+ chassis.pitch += chassis.pitchRate * dt;
+ chassis.roll += chassis.rollRate * dt;
+
+ // Bridge expansion joints. Sample the road under each wheel, including
+ // across the deck when the car approaches a joint at an angle.
+ const bridge = !car.street && abs(car.x) < 25 && abs(car.s) > 300 && abs(car.s) < 800;
+ let height = 0;
+ for (let i = 0; i < 4; i++) {
+  const ahead = (i < 2 ? 1 : -1) * spec.length * .30;
+  const right = (i % 2 ? 1 : -1) * spec.width * .4;
+  const station = car.s + ahead * cos(car.h) - right * sin(car.h);
+  const joint = station - 42 * Math.round(station / 42);
+  const rise = bridge ? .023 * max(0, 1 - abs(joint) / .62) : 0;
+  chassis.travel[i] = mix(chassis.travel[i], rise, 1 - exp(-dt * 68));
+  height += chassis.travel[i] / 4;
+ }
+ chassis.heaveRate += ((height - chassis.heave) * 345 - chassis.heaveRate * 19) * dt;
+ chassis.heave += chassis.heaveRate * dt;
+ return acceleration
+}

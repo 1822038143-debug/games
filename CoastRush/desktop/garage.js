@@ -61,7 +61,7 @@ function selectModel(i){
  model.far=false;model.root.visible=true;studio.add(model.root);
  model.root.position.set(0,0,0);model.root.rotation.set(0,0,0);model.shell.rotation.set(0,0,0);model.shell.position.y=0;
  model.driverHead.visible=false;model.glass.opacity=.87;model.steering.rotation.z=0;
- for(let w of model.wheels)w.rotation.set(0,0,0);
+ for(let w of model.wheels){w.rotation.set(0,0,0);if(w.carrier)w.carrier.rotation.x=0}
  for(let j of model.jets)j.visible=false;
  for(let light of model.brakes)light.material.opacity=.29;
  choices.forEach((c,k)=>c.classList.toggle('selected',k===preview));

@@ -11,15 +11,21 @@ const root=path.resolve(__dirname,'..','..');
 // has the same barycentric weights in the horizontal plane. Compare the actual
 // pavement mesh with the ground mesh, not with the analytic height used by cars.
 function checkGround(){
- const bins=new Map(),cell=x=>Math.floor(x/25);
+ const bins=new Map(),walks=new Map(),cell=x=>Math.floor(x/25);
+ const seaWall=tokyo?scene.getObjectByName('terrain').position.y:null;
  scene.updateMatrixWorld(true);
  scene.traverse(o=>{
   if(!o.isMesh)return;
   const vertices=o.geometry.attributes.position?.array;
   if(vertices)for(let i=0;i<vertices.length;i++)if(!Number.isFinite(vertices[i]))throw Error('Non-finite vertex in '+(o.parent.name||o.name||o.uuid));
   const name=o.parent.name||o.name;
+  // Tokyo's flat land polygon spans the whole city and has a hole below the bridge.
+  // Use its highest elevation for a conservative clearance check over the bay too.
+  if(tokyo && name==='terrain')return;
   const bed=name==='ridge-ground'||name==='terrain';
-  if(!bed&&name!=='gravel-surface'&&o.material.map!==asphalt)return;
+  const pavement=tokyo&&name==='tokyo-pavements';
+  if(!bed&&!pavement&&name!=='gravel-surface'&&o.material.map!==asphalt)return;
+  const index=pavement?walks:bins;
   const g=o.geometry,attr=g.attributes.position;
   const read=i=>new V().fromBufferAttribute(attr,g.index?g.index.getX(i):i).applyMatrix4(o.matrixWorld);
   for(let i=0;i<(g.index||attr).count;i+=3){
@@ -30,8 +36,8 @@ function checkGround(){
    for(let x=cell(min(a.x,b.x,c.x));x<=cell(max(a.x,b.x,c.x));x++){
     for(let z=cell(min(a.z,b.z,c.z));z<=cell(max(a.z,b.z,c.z));z++){
      const key=x*4096+z;
-     if(!bins.has(key))bins.set(key,[]);
-     bins.get(key).push(tri)
+     if(!index.has(key))index.set(key,[]);
+     index.get(key).push(tri)
     }
    }
   }
@@ -41,7 +47,7 @@ function checkGround(){
  function inspect(q,id){
   for(const offset of [-q.w+.2,0,q.w-.2]){
    const {x,z,y:expected}=pos(q,offset);
-   let terrain=-Infinity,road=-Infinity;
+   let terrain=tokyo?seaWall:-Infinity,road=-Infinity;
    for(const {a,b,c,area,bed} of bins.get(cell(x)*4096+cell(z))||[]){
     const u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/area;
     const v=((z-a.z)*(b.x-a.x)-(x-a.x)*(b.z-a.z))/area;
@@ -66,12 +72,33 @@ function checkGround(){
  if(rally)for(let x=startBarrier;x<=endBarrier;x++){
   if(x<=0||x>=finishX)inspect({x,s:0,w:asphaltHalf,h:Math.PI/2,l:x},'runoff')
  }
- return {samples,overlap,missing,minGap,failures}
+ // Look beyond the driving line too. A T junction with no sidewalk across
+ // the far side used to pass every centreline and road-edge sample.
+ let cornerSamples=0;
+ if(tokyo)for(const j of junctions)for(let angle=0;angle<360;angle+=5){
+  for(let r=3;r<=30;r+=1.5){
+   const x=j.x+r*sin(angle*TAU/360),z=-j.s-r*cos(angle*TAU/360);
+   const edge=cityMatch(x,-z)?.edge;
+   if(edge==null||edge>5||abs(edge)<.6)continue;
+   const index=edge>0?walks:bins;
+   const covered=index.get(cell(x)*4096+cell(z))?.some(({a,b,c,area})=>{
+    const u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/area;
+    const v=((z-a.z)*(b.x-a.x)-(x-a.x)*(b.z-a.z))/area;
+    return u>=-.00001&&v>=-.00001&&u+v<=1.00001
+   });
+   cornerSamples++;
+   if(!covered){
+    missing++;
+    if(failures.length<6)failures.push({x,z,edge})
+   }
+  }
+ }
+ return {samples,cornerSamples,overlap,missing,minGap,failures}
 }
 // Test the visible structure triangles against the drivable corridor, including
 // overhead decks and vertical surfaces missed by downward pavement samples.
 function checkClearance(){
- const names=rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:[...(chongqing?['city-lights','terrain']:['urban-trees']),'grade-separations',mapId+'-skyline','piers-and-streetlights','ring-barriers'];
+ const names=tokyo?['grade-separations','piers-and-streetlights','tokyo-skyline','city-lights','tokyo-shopfronts','tokyo-pavements','street-bulbs']:rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:[...(chongqing?['city-lights','terrain']:['urban-trees']),'grade-separations',mapId+'-skyline','piers-and-streetlights','ring-barriers'];
  const boxes=new Map();
  for(const road of (cityMode?avenues:roads))for(let d=0;d<road.len;d+=2){
   const q=sample(d,road),keyName=key(q.x,q.s);
@@ -172,7 +199,7 @@ function driveRace(side){
     assert.ok(terrain.samples>1000&&!terrain.overlap&&!terrain.missing);
     if(process.env.COASTRUSH_TERRAIN_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     await shot('start');
-    if(['beijing','chongqing','muchen','rally'].includes(map)){
+    if(['beijing','chongqing','tokyo','muchen','rally'].includes(map)){
      const clearance=await page.evaluate(checkClearance);
      console.log('clearance',clearance);
      assert.ok(clearance.tested>10000&&!clearance.hits.length);

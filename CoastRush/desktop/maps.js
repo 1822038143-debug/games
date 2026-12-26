@@ -78,7 +78,7 @@ const mapConfigs=[
   previousKey:'cr-cq-ring-v1',halfWidth:11.6,gateCount:19,gateWindow:85,
   height:(x,s)=>cqHeight(x,s),paths:()=>cqPaths()},
  {id:'tokyo',title:'东京 · 湾岸夜行',raceName:'东京夜行赛',kind:'circuit',
-  previousKey:'tokyo-night-bay-v1',gateCount:24,gateWindow:85,
+  previousKey:'tokyo-night-bay-v1',halfWidth:7,gateCount:24,gateWindow:85,
   height:tokyoHeight,paths:tokyoNightPath},
  {id:'coast',title:'晴湾海岸',raceName:'环岛赛',kind:'circuit',halfWidth:10.4,
   previousKey:'coastrush-best',gateCount:11,gateWindow:90,
@@ -99,7 +99,8 @@ for(const config of mapConfigs){
   mapRegistry.set(id,config)
  }
 }
-const requestedMap=new URLSearchParams(location.search).get('map')||new URLSearchParams(location.hash.slice(1)).get('map');
+const stormStart=!location.search && !location.hash && globalThis.document?.documentElement?.dataset.storm==='true';
+const requestedMap=stormStart?'chongqing':new URLSearchParams(location.search).get('map')||new URLSearchParams(location.hash.slice(1)).get('map');
 const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
 const recordKey=activeMap.recordKey??(previousRecordKey+'-wide');

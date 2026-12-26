@@ -1,7 +1,7 @@
 'use strict';
 const nearJunction=(a,r)=>junctions.some(j=>abs(j.x-a.x)<r&&abs(j.s-a.s)<r);
 function cityReserved(x,s,r){
- if(!chongqing&&(abs(x)<580&&s>1840||abs(x)<580&&s> -950&&s<1400||x>1860&&s> -675&&s<300))return true;
+ if(beijing&&(abs(x)<580&&s>1840||abs(x)<580&&s> -950&&s<1400||x>1860&&s> -675&&s<300))return true;
  const n=Math.ceil((r+18)/48);
  for(let i=-n;i<=n;i++)for(let k=-n;k<=n;k++){
   for(const q of urbanIndex.get(urbanCell(x+48*i,s+48*k))||[]){
@@ -12,7 +12,7 @@ function cityReserved(x,s,r){
 }
 function streetOpening(a,j){
  if(!nearJunction(a,110))return false;
- if(tokyo&&junctions.some(q=>(q.a===a.street||q.b===a.street)&&hypot(q.x-a.x,q.s-a.s)<34))return true;
+
  const b=pos(a,j*a.w,1.5),q=cityMatch(b.x,-b.z,a.lift,a.street);
  if(!q||q.edge>2.7)return false;
  const road=avenues[q.street];
@@ -23,7 +23,7 @@ function signalGreen(j,north){
  return ((time+Math.floor(abs(j.x+j.s)*.01))%24<12)===north
 }
 function buildStreets(ctx){
- const {walls,light,concrete,trim,tower,facade,glow}=ctx;
+ const {walls,bulbs,light,concrete,trim,tower,facade,glow}=ctx;
  const posts=new Batch(),water=new Batch();
  function arrowBoard(q,text,caption,co=0x126064){
   const tex=texture(768,160,(c,w,h)=>{
@@ -37,14 +37,28 @@ function buildStreets(ctx){
   for(const j of [-1,1])rod(pos(q,j*(q.w+.5)),pos(q,j*(q.w+.5),0,8.5),.12,0x6b7690);
   rod(pos(q,-q.w-.5,0,8.4),pos(q,q.w+.5,0,8.4),.15,0x60778c)
  }
+ if(tokyo){
+  tokyoStreets(ctx);
+  for(const [id,d,back,name,en] of [
+   [1,110,false,'新宿 ↑　中央通り','SHINJUKU / CENTRAL AVE'],
+   [2,780,false,'上野 ↑　浅草 →','UENO / ASAKUSA'],
+   [3,720,false,'皇居外苑　東京駅 →','IMPERIAL PALACE / TOKYO STATION'],
+   [5,avenues[5].len*.22,false,'芝浦 ↑　台場 →','RAINBOW BRIDGE / ODAIBA'],
+   [6,avenues[6].len*.45,false,'台場　湾岸線 →','ODAIBA / BAY SHORE']
+  ]){
+   const q=sample(d,avenues[id]);if(back)q.h+=Math.PI;
+   if(!nearJunction(q,40))arrowBoard(q,name,en,id===5?0x12427e:0x075557)
+  }
+  return
+ }
  // Tapered barriers terminate outside the crossing envelope. Grade-separated
  // routes retain their rails and have solid undersides, even over a junction.
  for(const road of avenues.slice(1)){
-  const id=road.street,bridge=chongqing||id>=7||tokyo&&id===5,ramp=id>=8;
+  const id=road.street,bridge=chongqing||id>=7,ramp=id>=8;
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=a.next,w=a.w,y=.062+id*.003;
    const band=(batch,x,z,h,c,u=0,v=1)=>batch.quad(pos(a,x,0,h),pos(a,z,0,h),pos(b,z,0,h),pos(b,x,0,h),color(c),a.l/14,b.l/14,u,v);
-   const open=nearJunction(a,tokyo?50:21);
+   const open=nearJunction(a,21);
    for(let k=0;k<4;k++)band(paving,w*(k*.5-1),w*(k*.5-.5),y,0xffffff,k/4,(k+1)/4);
    if(!open){
     if(!ramp)for(const z of [-.17,.17])band(lines,z-.065,z+.065,.113,0xffbb57);
@@ -52,7 +66,7 @@ function buildStreets(ctx){
    }
    if(bridge){
     band(concrete,-w,w,-1.36,0x263244);
-    if(!chongqing&&i%13===0&&a.lift>3.5&&!nearJunction(a,72)){
+    if(beijing&&i%13===0&&a.lift>3.5&&!nearJunction(a,72)){
      const q=cityMatch(a.x,a.s,0,id);
      if(!q||q.edge>8){
       block(up(pos(a),-a.lift-15),3.3,a.lift+13.5,3.25,0x47516a,a.h);
@@ -81,11 +95,11 @@ function buildStreets(ctx){
       rod(p,up(p,3.24),.055,0x7794b3,.055,4)
      }
     }
-    if(i%12===0&&!nearJunction(a,tokyo?260:65)){
+    if(i%12===0&&!nearJunction(a,65)){
      const base=pos(a,j*(w+.15)),end=pos(a,j*(w-2.35),0,9.4);
      rod(base,up(base,9),.115,0x4b5771,.087,5);
      rod(up(base,9),end,.083,0x97acc0,.068,4);
-     trim(light,end,pos(a,j*(w-3.45),0,9.4),-.18,0,id===1?0xffdb8d:0xffefcd);
+     trim(bulbs,end,pos(a,j*(w-3.45),0,9.4),-.18,0,id===1?0xffdb8d:0xffefcd);
      glow(end,7,7,id===1?0xffac4a:0xffc584,a)
     }
    }
@@ -117,19 +131,6 @@ function buildStreets(ctx){
   }
  }
  if(chongqing){cqSigns(arrowBoard);return}
- if(tokyo){
-  for(const [id,d,back,name,en] of [
-   [1,110,false,'新宿 ↑　中央通り','SHINJUKU / CENTRAL AVE'],
-   [2,780,false,'上野 ↑　浅草 →','UENO / ASAKUSA'],
-   [3,720,false,'皇居外苑　東京駅 →','IMPERIAL PALACE / TOKYO STATION'],
-   [5,avenues[5].len*.22,false,'芝浦 ↑　台場 →','RAINBOW BRIDGE / ODAIBA'],
-   [6,avenues[6].len*.45,false,'台場　湾岸線 →','ODAIBA / BAY SHORE']
-  ]){
-   const q=sample(d,avenues[id]);if(back)q.h+=Math.PI;
-   if(!nearJunction(q,40))arrowBoard(q,name,en,id===5?0x12427e:0x075557)
-  }
-  return
- }
  for(const [id,d,back,name,en] of [
   [0,203,0,'← 长安街   ↑ 东三环','GUOMAO   /   CHANG’AN AVE'],
   [0,4244,0,'↑ 北三环   奥体 →','OLYMPIC PARK'],

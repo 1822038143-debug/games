@@ -9,7 +9,11 @@ let seasonIndex=1,nightMode=cityMode;
 function applyEnvironment(){
  const season=seasons[seasonIndex];
  scene.fog.color.setHex(nightMode?(cityMode?0x131c36:0x101a2b):season.fog);
- if(cityMode)cityLight.value=nightMode?1:0;
+ if(cityMode){
+  cityLight.value=+nightMode;
+  streetBulbs.color.setHex(nightMode?0xffffff:0x626d7c);
+  streetHalos.visible=nightMode
+ }
  environmentTint.value.setHex(nightMode?0x465c86:season.tint);
  environmentHemisphere.color.setHex(nightMode?0x536887:(seasonIndex===3?0xdce9ff:0xfffaff));
  environmentHemisphere.groundColor.setHex(nightMode?0x182131:(seasonIndex===3?0x8998a8:0xc3a596));

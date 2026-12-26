@@ -1,5 +1,17 @@
 'use strict';
 let renderLake=(force=false)=>{};
+function leafTexture(){
+ return texture(384,384,c=>{
+ for(let k=0;k<138;k++){
+ let t=rand(0,TAU),r=(119+32*sin(t*5)+16*cos(t*9))*sqrt(rnd()),cx=192+cos(t)*r,cy=192+sin(t)*r;
+ for(let j=0;j<82;j++){
+ let x=cx+rand(-37,37),y=cy+rand(-37,37);
+ let f=clamp(Math.floor(rand(95,260)-.21*y+38),45,255);
+ c.fillStyle='rgb('+f+','+f+','+f+')';c.beginPath();c.ellipse(x,y,rand(1,6),rand(1,3.4),rand(0,TAU),0,TAU);c.fill()
+ }
+ }
+ });
+}
 function paintCampusMap(c){
  for(let [poly,col] of [[shore,'#4fbbce'],[island,'#86924c']]){
  c.beginPath();for(let [x,s] of poly)c.lineTo(x,-s);c.closePath();c.fillStyle=col;c.fill()
@@ -198,16 +210,7 @@ function buildYanyuan(){
  }
  for(let [u,v,w,d,h] of [[692,550,20,78,19],[660,550,31,78,14],[609,556,35,82,16],[813,563,42,18,18],[813,586,39,17,14],[817,629,42,19,19],[821,657,35,29,16],[820,681,35,23,16],[755,615,49,19,15],[665,645,113,21,21],[817,342,24,98,11],[861,411,45,26,14],[796,504,28,23,11],[734,494,52,16,11],[612,695,70,22,17],[693,685,39,24,18],[858,610,44,51,24]])school(u,v,w,d,h);
  // Micro-textured foliage on crossed branch clusters. Preserve open views of the facades.
- const leaf=texture(384,384,c=>{
- for(let k=0;k<138;k++){
- let t=rand(0,TAU),r=(119+32*sin(t*5)+16*cos(t*9))*sqrt(rnd()),cx=192+cos(t)*r,cy=192+sin(t)*r;
- for(let j=0;j<82;j++){
- let x=cx+rand(-37,37),y=cy+rand(-37,37);
- let f=clamp(Math.floor(rand(95,260)-.21*y+38),45,255);
- c.fillStyle='rgb('+f+','+f+','+f+')';c.beginPath();c.ellipse(x,y,rand(1,6),rand(1,3.4),rand(0,TAU),0,TAU);c.fill()
- }
- }
- });
+ const leaf=leafTexture();
  const tones=[0x819935,0xc48727,0xe9aa21,0xc56520,0x657629,0x2c543a,0xde8f27,0x8d391c];
  function tree(x,s,h,col){
  let a=P(x,0,s);solid(x,s,.26);rod(a,up(a,h*.87),h*.027,0x694432,.085,6);

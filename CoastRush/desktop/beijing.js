@@ -1,6 +1,12 @@
 'use strict';
 // Distances along the circuit are in metres. x points east and s points north.
 const cityLight={value:1},cityHead={value:new THREE.Vector4()},traffic=[];
+// Lamp heads remain as dull metal in daylight. Halos use a separate
+// material so distance-based tile culling cannot switch them back on.
+const streetBulbs=basic(0xffffff,{vertexColors:true}),streetHalos=basic(0xffffff,{
+ vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+});
+const cqLamps={value:Array.from({length:3},()=>new THREE.Vector4())};
 const districts=[
  [0,'国贸 CBD','GUOMAO'],[1180,'京广桥','JINGGUANG'],[2220,'三元桥','SANYUAN'],
  [3340,'太阳宫','TAIYANGGONG'],[3980,'奥体 · 鸟巢','OLYMPIC PARK'],[5160,'蓟门桥','JIMEN'],
@@ -15,29 +21,62 @@ function citySurface(material){
  material.onBeforeCompile=sh=>{
   original(sh);
   Object.assign(sh.uniforms,{cityLight,cityHead,stormWet,rainTime});
+  if(chongqing){
+   sh.uniforms.cqLamps=cqLamps;
+   sh.fragmentShader='uniform vec4 cqLamps[3];\n'+sh.fragmentShader
+  }
   sh.fragmentShader='uniform float cityLight,stormWet,rainTime;uniform vec4 cityHead;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
    float station=vMapUv.y*14.;
    float side=abs(vMapUv.x-.5)*2.;
    float lit=pow(.5+.5*cos(station*${(TAU*Math.round(L/36)/L).toFixed(9)}),3.)*(.22+.78*side);
-   float cut=${chongqing?'(1.-smoothstep(190.,207.,abs(wp.z)))*(1.-smoothstep(12.,15.,abs(wp.x)))':'smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station))'};
+   ${tokyo?'lit=mix(.24,lit,smoothstep(0.,1.,vColor.r));':''}
+   float cut=${tokyo?'0.':chongqing?'(1.-smoothstep(190.,207.,abs(wp.z)))*(1.-smoothstep(12.,15.,abs(wp.x)))':'smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station))'};
    vec2 r=wp.xz-cityHead.xy;
    float f=dot(r,cityHead.zw);
    float lateral=abs(dot(r,vec2(cityHead.w,-cityHead.z)));
    float head=smoothstep(.7,4.,f)*(1.-smoothstep(15.,59.,f))*(1.-smoothstep(1.,2.7+.18*max(0.,f),lateral));
+   ${chongqing?`
+   float spread=.55+.115*max(f,0.);
+   float core=1.-smoothstep(.04,spread,abs(lateral-.83));
+   head=.52*head+core*smoothstep(1.9,5.,f)*(1.-smoothstep(18.,75.,f));
+   `:''}
    float stain=smoothstep(.083,.185,texture2D(map,wp.xz*.031).r);
    float puddle=smoothstep(.06,.17,texture2D(map,wp.zx*.094).g);
    stain*=.36+.64*puddle;
    vec3 asphaltNight=asphaltCol*(vec3(.055,.087,.16)+lit*vec3(.61,.37,.18)+head*vec3(.72,.89,1.14));
-   vec2 rainCell=wp.xz*2.4;
-   vec2 jitter=fract(sin(vec2(dot(floor(rainCell),vec2(7.69,231.44)),dot(floor(rainCell),vec2(64.32,16.03))))*13743.)-.5;
-   float phase=fract(rainTime*1.7+fract(sin(dot(floor(rainCell),vec2(19.1,72.1)))*13743.));
-   float wave=(1.-smoothstep(.006,.037,abs(length(fract(rainCell)-.5-jitter*.49)-phase*.235)))*(1.-phase);
-   float drop=stormWet*wave*(1.-smoothstep(6.,22.,length(r)));
-   nor.xy+=drop*(fract(rainCell)-.5)*2.;
+   float drop=0.;
+   if(stormWet>.5 && length(r)<26.){
+    vec2 cell=wp.xz*3.1;
+    vec2 id=floor(cell);
+    float offset=fract(sin(dot(id,vec2(19.1,72.1)))*13743.);
+    float tick=rainTime*(1.4+offset)+offset;
+    vec2 seed=id+floor(tick)*vec2(17.,37.);
+    vec2 jitter=fract(sin(vec2(dot(seed,vec2(7.69,231.44)),dot(seed,vec2(64.32,16.03))))*13743.)-.5;
+    vec2 radial=fract(cell)-.5-jitter*.48;
+    float phase=fract(tick),radius=length(radial);
+    float x=radius-.22*sqrt(phase);
+    float ring=exp(-740.*x*x)-.45*exp(-620.*(x+.068)*(x+.068));
+    drop=ring*(1.-phase)*(.21+.79*puddle)*(1.-smoothstep(6.,26.,length(r)));
+    nor.xy+=drop*radial/max(.02,radius)*.92;
+   }
    stain=min(1.,stain+.26*stormWet);
-   asphaltNight+=vec3(.044,.083,.119)*drop;
+   asphaltNight+=vec3(.042,.063,.086)*max(0.,drop)*(.35+head+lit);
    vec3 reflected=wetSurface(asphaltNight,wp,nor,eye,.29+.69*stain+.12*tire);
    vec3 lightPools=vec3(.45,.21,.07)*lit*(.045+.23*stain)*rainGloss;
+   ${chongqing?`
+   // Suppress the wet mirror on the covered deck only, keeping the upper road lit.
+   float roof=cut*(1.-smoothstep(28.,36.,wp.y));
+   reflected=mix(reflected,asphaltNight+.025,roof);
+   for(int i=0;i<3;i++){
+    vec4 lamp=cqLamps[i];
+    vec2 offset=wp.xz-lamp.xy;
+    float along=-dot(offset,lamp.zw);
+    float across=abs(dot(offset,vec2(lamp.w,-lamp.z)));
+    float streak=1.-smoothstep(.04,.34+.059*max(along,0.),abs(across-.74));
+    float falloff=smoothstep(1.6,2.4,along)*(1.-smoothstep(2.6,14.,along));
+    lightPools+=vec3(.72,.016,.006)*streak*falloff*(.1+rainGloss*(1.-roof)*(.24+.76*stain));
+   }
+   `:''}
    outgoingLight=mix(outgoingLight,reflected+lightPools+head*vec3(.009,.014,.026),max(cityLight,cut));
    #include <opaque_fragment>`)
  };
@@ -53,15 +92,16 @@ function buildCity(){
   haze+=vec3(.065,.012,.036)*t*pow(.5+.5*d.x,4.);
   gl_FragColor.rgb=mix(gl_FragColor.rgb,haze+.045*gl_FragColor.rgb,cityLight);
   #include <colorspace_fragment>`);
+ const bulbs=new Batch(),tunnelHalos=new Batch();
  const walls=new Batch(),light=new Batch(),beams=new Batch(),windows=new Batch(),concrete=new Batch();
  const halo=texture(128,128,c=>{
   const g=c.createRadialGradient(64,64,0,64,64,64);
   for(const [r,a] of [[0,1],[.07,.74],[.19,.29],[.44,.09],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')');
   c.fillStyle=g;c.fillRect(0,0,128,128)
  });
- function glow(at,w,h,tint,q){
+ function glow(at,w,h,tint,q,batch=beams){
   const v=P(cos(q.h)*w/2,0,-sin(q.h)*w/2),b=up(at,-h/2),a=b.clone().sub(v),c=b.clone().add(v);
-  beams.quad(a,c,up(c,h),up(a,h),color(tint))
+  batch.quad(a,c,up(c,h),up(a,h),color(tint))
  }
  const trim=(batch,a,b,y,z,c)=>batch.quad(up(a,y),up(b,y),up(b,z),up(a,z),color(c));
  function lamp(q,j){
@@ -69,11 +109,11 @@ function buildCity(){
   rod(base,top,.112,0x495671,.08,5);
   rod(top,bulb,.09,0x64758b,.08,4);
   const a=pos(q,j*7.65,0,11.33),b=pos(q,j*9.1,0,11.33);
-  trim(light,a,b,-.19,.04,0xffecb7);
+  trim(bulbs,a,b,-.19,.04,0xffecb7);
   glow(bulb,8.4,7.3,0xffb35c,q)
  }
  // Separate deck, walls and ground keep the mirror camera clear.
- for(let i=0;i<main.length-1;i++){
+ if(!tokyo)for(let i=0;i<main.length-1;i++){
   const a=main[i],b=a.next,w=a.w;
   const band=(batch,x,z,y,c,u=0,v=1)=>batch.quad(pos(a,x,0,y),pos(a,z,0,y),pos(b,z,0,y),pos(b,x,0,y),color(c),a.l/14,b.l/14,u,v);
   band(turf,-14,14,-.54,0x1a2233);
@@ -96,7 +136,7 @@ function buildCity(){
    if(tunnel){
     trim(light,f,g,4.2,4.47,0x05c7dc);
     trim(light,f,g,4.57,4.62,0x6edbe8);
-    if(i%5===0){band(light,j*5,j*5.6,7.17,0xffedc9);glow(pos(a,j*5.3,0,7.1),5,2,0xffab54,a)}
+    if(i%5===0){band(light,j*5,j*5.6,7.17,0xffedc9);glow(pos(a,j*5.3,0,7.1),5,2,0xffab54,a,tunnelHalos)}
   }else if(i%12===0&&(!tokyo||!nearJunction(a,135)))lamp(a,j)
   }
   if(tunnel){
@@ -154,7 +194,7 @@ function buildCity(){
   }
   if(h>85)rod(low[0],up(low[0],1.5),.65,0xff353e,.5,4,light)
  }
- const ctx={walls,light,concrete,windows,trim,lamp,tower,facade,glow};
+ const ctx={walls,bulbs,light,concrete,windows,trim,lamp,tower,facade,glow};
  if(tokyo)buildTokyoWorld(ctx);else if(chongqing)buildCQWorld(ctx);else{
  // Guomao towers, a waisted crown and the cantilevered TV headquarters.
  tower(2400,-54,84,82,243,0xb4c7d8,0xffd293,true);
@@ -240,7 +280,7 @@ function buildCity(){
    for(let k=-12;k<13;k+=4)trim(light,local(x-.15,k,0),local(x-.15,k+2.6,0),.41,1.14,0xffde9e);
    const pole=local(24,0,0);
    rod(up(pole,-12),up(pole,5.8),.08,0x445165,.074,4);
-   trim(light,local(24,-.5,5.8),local(24,.5,5.8),-.2,.07,0xffd788);
+   trim(bulbs,local(24,-.5,5.8),local(24,.5,5.8),-.2,.07,0xffd788);
    glow(up(pole,5.8),4.7,4.7,0xffbc79,q)
   }
  }
@@ -300,6 +340,7 @@ function buildCity(){
  const floor=mesh(new THREE.PlaneGeometry(8000,8000),basic(0x141b28));
  floor.rotation.x=-Math.PI/2;floor.position.y=chongqing?-85:-12;floor.material.userData.flat=true;
  function finish(batch,material,name,range=1200){
+  if(!batch.xyz.length)return;
   material.userData.detailRange=range;
   batch.finish(material).name=name
  }
@@ -324,11 +365,17 @@ function buildCity(){
  finish(concrete,vertex(),'grade-separations');
  finish(env,vertex(),'piers-and-streetlights');
  finish(light,basic(0xffffff,{vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'city-lights');
- finish(beams,basic(0xffffff,{map:halo,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),'halos',670)
+ streetHalos.map=halo;
+ finish(bulbs,streetBulbs,'street-bulbs');
+ finish(beams,streetHalos,'halos',670);
+ if(tunnelHalos.xyz.length)finish(tunnelHalos,streetHalos.clone(),'tunnel-halos',670)
 }
 // Same-lane commuters share a cruising speed. Slow down behind a stopped player.
 function commuter(i){
+ if(chongqing||tokyo)return cqCommuter(i);
  const car=new THREE.Group(),suv=i%3===2;
+ const shade=mesh(new THREE.PlaneGeometry(2.9,5.7),carShadow,car);
+ shade.rotation.x=-Math.PI/2;shade.position.y=.018;
  const paint=new THREE.MeshPhongMaterial({color:[0xd4d6d4,0x206a9c,0xdf8c21,0x926366,0x858b93][i%5],envMap:probeRT.texture,reflectivity:.23});
  const glass=basic(0x33426b,{envMap:probeRT.texture,reflectivity:.81});
  const rubber=basic(0x080b14),red=basic(0xff1d16),white=basic(0xd5ffff);
@@ -361,12 +408,12 @@ function resetTraffic(){
   a.road=i<count?(i%2?reverseRing:main):cityLinks[(i-count)%cityLinks.length];
   if(i<count){
    a.l=[44,102][i]??i*L/count;
-   a.lane=[2,6,6,2][i%4];a.v=a.cruise=[19,26,16,23][i%4]
+   a.lane=tokyo?[-1.625,-4.875,-4.875,-1.625][i%4]:[2,6,6,2][i%4];a.v=a.cruise=[19,26,16,23][i%4]
   }else{
    const k=i-count;
    const slot=k%cityLinks.length,n=Math.ceil((cityCount-slot)/cityLinks.length);
    a.l=((Math.floor(k/cityLinks.length)+(.31+slot*.618)%1)*a.road.len/n)%a.road.len;
-   a.lane=2.65;a.v=a.cruise=13+i%6
+   a.lane=tokyo?-1.55:2.65;a.v=a.cruise=13+i%6
   }
   a.q=sample(a.l,a.road,a.lane);a.root.visible=false
  }
@@ -428,6 +475,7 @@ function cityCarVisible(q,range){
 }
 function cityFrame(){
  cityHead.value.set(p.x,-p.s,sin(p.h),-cos(p.h));
+ if(chongqing)cqTailLights();
  const q=cityMatch(p.x,p.s,p.lift||0),id=q?.street||0;
  let name=avenues[id].title;
  if(tokyo){
@@ -451,7 +499,10 @@ function cityFrame(){
   else if(cue)name+='　'+(cue.side==='右转'?'↱':'↰')+' '+cue.side+' '+Math.max(0,Math.round(cue.l-near.l))+' m　'+cue.name
  }
  $('region').textContent='◆  '+name;
- for(const {j,north,face} of citySignals)face.material.color.setHex(racing()||signalGreen(j,north)?0x38ff99:0xff3923);
+ for(const {j,north,face,red} of citySignals){
+  const green=racing()||signalGreen(j,north);
+  face.material.color.setHex(red===green?0x23303a:green?0x38ff99:0xff3923)
+ }
  for(const {root,q} of traffic){
   root.visible=!racing()&&cityCarVisible(q,330);
   if(!root.visible)continue;

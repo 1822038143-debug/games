@@ -25,9 +25,21 @@ const plate=basic(0xffffff,{map:texture(384,96,c=>{
  c.fillStyle='#0d1627';c.fillRect(0,0,384,96);c.strokeStyle='#bdbdc5';c.lineWidth=4;c.strokeRect(4,4,376,88);
  c.fillStyle='#f8eee1';c.textAlign='center';c.font='italic 900 74px Arial';c.fillText('COAST',192,76);
 })});
-const carShadow=basic(0x190f20,{map:texture(128,256,(c,w,h)=>{
- c.filter='blur(8px)';c.fillStyle='#000e';c.fillRect(11,15,w-22,h-30)
-}),transparent:true,depthWrite:false});
+// Bake a soft contact mask explicitly. Canvas filter blur can be ignored in WebKit.
+const carShadow=basic(0x090d16,{map:texture(128,256,(ctx,width,height)=>{
+ const pixels=ctx.createImageData(width,height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const u=abs((x+.5)/width-.5)*2,v=abs((y+.5)/height-.5)*2;
+  const edge=hypot(max(0,u-.42),max(0,v-.61)*1.7);
+  const body=clamp(1-edge/.56,0,1);
+  const contact=exp(-((u-.57)**2*100+(v-.49)**2*145));
+  const i=(y*width+x)*4;
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255;
+  pixels.data[i+3]=Math.round(255*min(.86,.66*body*body*(3-2*body)+.52*contact))
+ }
+ ctx.putImageData(pixels,0,0)
+}),transparent:true,depthWrite:false,side:THREE.FrontSide});
+carShadow.userData.flat=true;
 const glowMap=texture(128,128,c=>{
  let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#ffff');g.addColorStop(.22,'#fff7');g.addColorStop(1,'#fff0');c.fillStyle=g;c.fillRect(0,0,128,128)
 });
@@ -45,7 +57,12 @@ function pose(model,p,dt){
  root.traverse(obj=>{if(obj.isMesh&&obj.name)obj.visible=!far||['body','tire','lights_red','glass','interior_dark','plastic_gray','grills'].includes(obj.name)})
  }
  }
- model.steering.rotation.z=-(p.steer||0)*1.75;root.position.copy(pos(p,0,0,.094));
+ // Limit visual rotation per frame so the wheel visibly travels through full lock.
+ const wheelAngle=-(p.steer||0)*Math.PI*3;
+ const handwheel=model.steering.rotation;
+ const travel=dt*TAU*3.5;
+ handwheel.z=dt>0?handwheel.z+clamp(wheelAngle-handwheel.z,-travel,travel):wheelAngle;
+ root.position.copy(pos(p,0,0,.094));
  if(model.dashboard&&model===player&&camMode===3)model.dashboard(p);
  if(model.needles&&model===player){
  const speed=abs(p.v||0)*3.6,gear=Number(gearAt(speed))||1;
@@ -56,7 +73,23 @@ function pose(model,p,dt){
  let pitch=(pos(p,0,1).y-pos(p,0,-1).y)/2,roll=(pos(p,1).y-pos(p,-1).y)/2;
  root.rotation.set(pitch,-p.h,roll,'YXZ');
  shell.position.y=(p.grass?.021:.003)*sin(p.s*1.7+p.x)*min(1,abs(p.v||0)*.05);shell.rotation.z=mix(shell.rotation.z,(p.steer||0)*min(.045,abs(p.v||0)*.0017)*(1+model.spec.ride),1-exp(-dt*7));shell.rotation.x=mix(shell.rotation.x,p.braking&&p.v>2?-.025:p.firing?.019:0,1-exp(-dt*8));
- for(let w of wheels){w.rotation.order="YXZ";w.rotation.x-=(p.v||0)*dt/(model.rad||.36);w.rotation.y=w.position.z<0?-(p.steer||0)*.21:0}
+ if(chongqing){
+  const body=p.chassis;
+  shell.position.y=body?.heave||0;
+  shell.rotation.x=body?.pitch||0;
+  shell.rotation.z=body?.roll||0;
+  for(const wheel of wheels){
+   const index=(wheel.position.z<0?0:2)+(wheel.position.x>0?1:0);
+   wheel.userData.restHeight??=wheel.position.y;
+   wheel.position.y=wheel.userData.restHeight+(body?.travel[index]||0)
+  }
+ }
+ for(const w of wheels){
+  w.rotation.order='YXZ';
+  w.rotation.x-=(p.v||0)*dt/(model.rad||.36);
+  w.rotation.y=w.position.z<0?-(p.steer||0)*.21:0;
+  if(w.carrier)w.carrier.rotation.x=-w.rotation.x
+ }
  for(let b of brakes)b.material.opacity=p.braking||p.regen>.8?1:.38;
  for(let j of jets)j.visible=!!p.firing;
 }

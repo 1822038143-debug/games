@@ -61,18 +61,23 @@ function weldGroup(group){
  mesh(g,mat,group)
  }
 }
+function tire(r,width){
+ const g=new THREE.Group();
+ const rubber=mesh(new THREE.CylinderGeometry(r*.977,r*.977,width*.91,48),tread,g);
+ rubber.rotation.z=Math.PI/2;
+ for(const side of [-1,1]){
+  const ring=mesh(new THREE.TorusGeometry(r*.873,r*.122,10,44),tread,g);
+  ring.rotation.y=Math.PI/2;ring.position.x=side*width*.356
+ }
+ return g
+}
 function makeWheel(truck,muscle,r,sign){
- const g=new THREE.Group(),width=truck?.322:.268;
+ const width=truck?.322:.268,g=tire(r,width);
  function disc(radius,w,x,m){
  let obj=mesh(new THREE.CylinderGeometry(radius,radius,w,48),m,g);
  obj.rotation.z=Math.PI/2;obj.position.x=sign*x;return obj
  }
  let rim=r*(truck?.562:.728);
- disc(r*.977,width*.91,0,tread);
- for(let side of [-1,1]){
- let ring=mesh(new THREE.TorusGeometry(r*.873,r*.122,10,44),tread,g);
- ring.rotation.y=Math.PI/2;ring.position.x=side*width*.356
- }
  disc(rim+.014,.028,width*.477,graphite);disc(rim,.018,width*.55,alloyMat);
  disc(rim-.014,.026,width*.56,black);disc(rim*.73,.017,width*.591,satin);
  disc(.066,.055,width*.619,graphite);disc(.032,.062,width*.627,alloyMat);
@@ -206,6 +211,7 @@ function coachbuilt(spec,paint){
  const steering=new THREE.Group();shell.add(steering);
  steering.position.set(-.36,belt+.007,nose+.486);steering.rotation.x=-.31;
  mesh(new THREE.TorusGeometry(.178,.018,10,36),graphite,steering);
+ rounded(steering,alloyMat,0,.178,0,.012,.037,.038,.005);
  rounded(steering,satin,0,0,0,.339,.045,.04);
  rounded(steering,graphite,0,-.058,0,.075,.207,.052);
  rounded(steering,graphite,0,0,.016,.146,.106,.054,.025);

@@ -118,3 +118,40 @@
  #hud.inCabin #go{font-size:14px;padding:8px 13px}
  #hud.inCabin #prompt .tips{position:fixed;bottom:2%;left:50%;transform:translateX(-50%)}
 }
+
+/* The chain sits between navigation and the road's vanishing point. */
+#skills{
+ --accent:#ffdc30;position:absolute;left:50%;top:max(11.5%,68px);
+ transform:translateX(-50%);text-align:center;white-space:nowrap;
+ font-size:clamp(13px,1.15vw,19px);font-weight:900;pointer-events:none;
+ text-shadow:0 2px 4px #071527,0 0 12px #07152788,0 1px 2px #071527;
+}
+#skills .chain{display:flex;align-items:baseline;justify-content:center;gap:.48em;font-style:italic}
+#skillBase{font:italic 1000 2.55em/1 Arial,sans-serif;letter-spacing:-.04em;color:var(--accent);-webkit-text-stroke:.025em}
+#multiplier{font:italic 900 1.8em Arial,sans-serif}
+#multiplier:empty{display:none}
+.skillPlate{
+ display:flex;justify-content:center;align-items:center;gap:.9em;margin-top:.22em;
+ min-width:13.5em;padding:.33em 1.1em;transform:skew(-10deg);background:#08172deb;
+ border-left:.28em solid var(--accent);box-shadow:0 3px 12px #05091840;
+}
+#skillName{letter-spacing:.06em}
+#skillValue{font:bold 1.12em Arial;color:var(--accent)}
+.skillTrack{background:#081425aa;height:3px;transform:translateX(-.2em)}
+#skillTime{display:block;height:100%;background:#5bf5ff;transform-origin:left;box-shadow:0 0 8px #57efff95}
+#skillDetail{display:block;font-size:.86em;margin-top:.43em}
+#skills[data-state=bank]{--accent:#62fff1}
+#skills[data-state=lost]{--accent:#ff907c}
+#skills[data-state=lost] #skillBase{font-size:1.7em;letter-spacing:.05em}
+#skills:not([data-state=live]) .skillTrack{display:none}
+#hud.cqQuiet #skills,#hud.flying #skills{display:none}
+#skillStats{white-space:pre-line;color:#ffdf4f;font-size:14px;line-height:1.7;margin-top:8px}
+@media(max-width:970px),(max-height:610px){
+ #skills{font-size:12px;top:84px}
+ #skillBase{font-size:2em}
+ #multiplier{font-size:1.5em}
+}
+@media(max-height:500px){
+ #skills{top:23%;font-size:11px}
+ #skillDetail{display:none}
+}

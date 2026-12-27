@@ -143,6 +143,7 @@ function solid(x,s,r){
 }
 function driver(d=0,offset=0){return {...sample(d,main,offset),v:0,side:0,steer:0,drift:0,boost:1,firing:false,grass:false}}
 function drive(p,input,dt,tune=activeSpec,bench=null){
+ p.contact=p.bumperTouch=false;
  const pilot=chongqing&&!bench;
  const covered=pilot&&!p.street&&cqTunnel(p);
  const grip=cityMode&&!bench&&!covered&&typeof cityGrip!=='undefined'?cityGrip:1;
@@ -202,6 +203,7 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  p.s+=(cos(p.h)*p.v-sin(p.h)*p.side)*dt;
  if(bench)return;
  function bump(nx,ns,depth){
+  p.contact=true;
   p.x+=nx*depth;p.s+=ns*depth;
   let f=sin(p.h)*nx+cos(p.h)*ns,r=cos(p.h)*nx-sin(p.h)*ns;
   let dot=p.v*f+p.side*r;
@@ -277,6 +279,7 @@ function raceEdge(car,spec,dt){
  const apron=muchen&&hasMuchenRail(car.x,car.s)?muchenRailOffset:0;
  const excess=abs(offset)-(q.w+apron-clearance);
  if(excess<=0)return;
+ car.contact=true;
  car.x-=excess*sign*cx;car.s-=excess*sign*cs;
  const lateral=sign*(car.v*sin(angle)+car.side*cos(angle));
  const impact=clamp(lateral/max(1,abs(car.v)),0,1);

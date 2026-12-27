@@ -450,9 +450,11 @@ function moveTraffic(dt){
   a.v+=clamp(goal-a.v,-12*dt,3*dt);
   a.l=(a.l+a.v*dt)%a.road.len;a.q=sample(a.l,a.road,a.lane);
   const dx=p.x-a.q.x,ds=p.s-a.q.s;
+  if(abs(dx)<11&&abs(ds)<11)skills.observe(p,a,a.q,1.97,4.66);
   if(abs(dx)>6||abs(ds)>6||abs((a.q.lift||0)-(p.lift||0))>2)continue;
   const x=dx*cos(a.q.h)-ds*sin(a.q.h),z=dx*sin(a.q.h)+ds*cos(a.q.h);
   if(abs(x)>=1.97||abs(z)>=4.66)continue;
+  p.contact=true;
   if(1.97-abs(x)<4.66-abs(z)){
    const push=Math.sign(x||1)*(1.98-abs(x));
    p.x+=push*cos(a.q.h);p.s-=push*sin(a.q.h);p.side*=.6;p.v*=.96

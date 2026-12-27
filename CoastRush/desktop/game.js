@@ -59,7 +59,7 @@ function placeGate(g,group=gate){
  group.position.copy(pos(g));group.rotation.y=-g.h;
  group.children.forEach((c,i)=>{let x=(i?1:-1)*(g.w+.75);c.position.set(x,pos(g,x).y-group.position.y,0)})
 }
-let input={gas:0,brake:0,left:0,right:0,slide:0,boost:0},mode='free',paused=false,checkpoint=0,time=0,countdown=0,penalty=0,drift=0,notice=0,best=0,finished=false;
+let input={gas:0,brake:0,left:0,right:0,slide:0,boost:0},mode='free',paused=false,checkpoint=0,time=0,countdown=0,penalty=0,notice=0,best=0,finished=false;
 try{best=+localStorage.getItem(recordKey)||0}catch{}
 // The starting grid has four opponent slots, independent of garage size.
 const gridSlots=tokyo?[
@@ -93,7 +93,34 @@ const racing=()=>mode==='race';
 function clearKeys(){for(let k in input)input[k]=0;document.querySelectorAll('.pressed').forEach(e=>e.classList.remove('pressed'))}
 function format(t){let ms=Math.floor(t*1000);return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')}
 function tell(str,duration=1.45){$('message').textContent=str;notice=duration}
+const skillKey='cr-skills-best-'+mapId;
+const skills=new SkillChain(Number(savedItem(skillKey,0))||0,value=>saveItem(skillKey,value));
+const scoreText=n=>n.toLocaleString('en-US');
+let shownSkill=null;
+function skillHUD(){
+ const panel=$('skills'),item=skills.feedback;
+ panel.hidden=!item;
+ if(!item)return;
+ if(shownSkill!==item){
+  shownSkill=item;
+  const live=item.kind==='live',lost=item.kind==='lost';
+  panel.dataset.state=item.kind;
+  $('skillBase').textContent=live?scoreText(item.base):lost?'连击中断':'+'+scoreText(item.value);
+  $('multiplier').textContent=live?'× '+(item.factor/10).toFixed(1):'';
+  $('skillName').textContent=item.name;
+  $('skillValue').textContent=live?'+'+item.value:lost?'−'+scoreText(item.value):item.detail;
+  $('skillDetail').textContent=live?item.count+' 连击　·　'+item.detail:lost?'未结算积分已清零':'本次技术分　'+scoreText(skills.total);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   panel.animate([{opacity:.7,scale:'.88'},{opacity:1,scale:'1.06',offset:.45},{scale:'1'}],{duration:240})
+ }
+ $('skillTime').style.transform='scaleX('+skills.remaining/skills.window+')'
+}
+function skillSummary(){
+ $('skillStats').textContent='本次技术分　'+scoreText(skills.total)+'　·　最佳连击　'+scoreText(skills.peak)+
+  '\n本图连击纪录　'+scoreText(skills.best)+(skills.count?'　·　待结算　'+scoreText(skills.points):'')
+}
 function begin(race){
+ skills.reset();skillHUD();
  if(mountain)$('hud').classList.remove('flying');
  if(rally)stageStart();
  if(cityMode){
@@ -105,7 +132,7 @@ function begin(race){
  }
  if(muchen)best=0;
  mode=race?'race':'free';paused=finished=false;
- time=checkpoint=drift=penalty=notice=0;countdown=race?3:0;
+ time=checkpoint=penalty=notice=0;countdown=race?3:0;
  const startLane=tokyo?-1.55:1.8;
  p=driver(0,startLane);if(cityMode&&race)Object.assign(p,sample(0,cityEvents[cityEvent].route,startLane));clearKeys();view(0,true);pose(player,p,0);
  for(let [i,r] of rivals.entries()){
@@ -128,7 +155,7 @@ function resume(){
  paused=false;$('overlay').hidden=true;clearKeys()
 }
 function menu(){
- paused=true;clearKeys();$('overlay').hidden=false;
+ paused=true;clearKeys();skillSummary();$('overlay').hidden=false;
  $('title').textContent='已暂停';$('result').textContent=raceName+'个人最佳　'+(best?format(best):'暂无成绩');
  const old=Number(savedItem(previousRecordKey,0));
  if(cityMode)$('result').textContent=cityEvents[cityEvent].name+'　个人最佳　'+(best?format(best):'暂无成绩');
@@ -140,7 +167,7 @@ function menu(){
  $('resume').textContent='继续驾驶';$('resume').hidden=false;$('start').textContent=(racing()?'重新开始':'开始')+(cityMode?cityEvents[cityEvent].name:raceName);silence()
 }
 function finish(){
- finished=paused=true;clearKeys();silence();
+ finished=paused=true;clearKeys();silence();skills.bank();skillSummary();
  if(mountain&&!racing()){
   $('title').textContent='飞跃天门洞';
   $('result').textContent='试驾完成　/　飞行 160 m　·　未计入比赛成绩';
@@ -154,6 +181,7 @@ function finish(){
 }
 function recover(){
  if(countdown>0||p.flight?.cleared)return;
+ skills.interrupt('车辆复位');
  if(p.flight){
   $('hud').classList.remove('flying');p=driver(L-96);
   if(racing()){gate.visible=true;penalty+=3;tell('已返回跳台　+3 秒')}
@@ -195,10 +223,10 @@ function logic(dt){
  if(!p.flight){
  time+=dt;
  drive(p,input,dt);if(cityMode)moveTraffic(dt);p.braking=input.brake||input.slide;
- if(p.drift>.35&&abs(p.side)>2){drift+=abs(p.side)*dt;tell('漂移　'+Math.round(drift)+' m',.75)}else if(p.drift<.1)drift=0;
  if(!racing()){
+ if(mountain)raceEdge(p,activeSpec,dt);
+ skills.tick(p,dt);
  if(mountain){
-  raceEdge(p,activeSpec,dt);
   if(crosses(before,p,gates.at(-1)))launchCar(p);
   return
  }
@@ -243,12 +271,14 @@ function logic(dt){
  // Resolve side contact and bumper impacts in the rival's moving frame.
  r.push*=exp(-dt*1.8);
  let dx=p.x-r.point.x,ds=p.s-r.point.s;
- if(abs(dx)<6&&abs(ds)<6&&(!cityMode||abs((p.lift||0)-(r.point.lift||0))<2)){
+ if(abs(dx)<11&&abs(ds)<11&&(!cityMode||abs((p.lift||0)-(r.point.lift||0))<2)){
  let c=cos(r.point.h),s=sin(r.point.h),a=dx*c-ds*s,b=dx*s+ds*c;
  let gap=delta(p.h-r.point.h),width=.5*(spec.width+activeSpec.width)+.08+.69*abs(sin(gap)),length=.5*(spec.length+activeSpec.length)-.73*abs(sin(gap));
+ skills.observe(p,r,r.point,width,length);
  if(abs(a)<width&&abs(b)<length){
  let lateral=width-abs(a)<length-abs(b);
  if(lateral){
+ p.contact=true;
  let correction=(width-abs(a))*Math.sign(a||1);
  p.x+=c*correction*.65;p.s-=s*correction*.65;
  r.push=clamp(r.push-.35*correction,-1.5,1.5);
@@ -257,6 +287,10 @@ function logic(dt){
  let correction=(length-abs(b))*Math.sign(b||1);
  p.x+=s*correction*.5;p.s+=c*correction*.5;r.d-=correction*.5;
  let dv=p.v*cos(gap)-r.v;
+ // Matched-speed rivals may need a few millimetres of separation every tick.
+ // Disqualify a clean run without treating solver jitter as a fresh impact.
+ if(abs(correction)>.015||abs(dv)>1.5)p.contact=true;
+ else p.bumperTouch=true;
  if(dv*b<0){p.v-=dv*cos(gap)*.55;r.v=max(0,r.v+.55*dv)}
  }
  }
@@ -264,6 +298,7 @@ function logic(dt){
  }
  if(p.flight){flightStep(dt);return}
  raceEdge(p,activeSpec,dt);
+ skills.tick(p,dt);
  if(rally&&stageChoose(before))return;
  let g=gates[checkpoint];
  if(crosses(before,p,g)&&(!cityMode||abs((p.lift||0)-(g.lift||0))<1.9)){
@@ -327,6 +362,7 @@ function meterDraw(){
  c.restore()
 }
 function hud(){
+ skillHUD();
  mapDraw();meterDraw();if(campus)showRegion(p);
  const marker=$('marker'),g=gates[checkpoint],d=hypot(g.x-p.x,g.s-p.s);
  let v=pos(g,0,0,6.6).project(camera);
@@ -339,7 +375,7 @@ function hud(){
  if(!marker.hidden){
  let away=v.z>1||abs(v.x)>.92;
  marker.style.left=(away?(sin(atan2(g.x-p.x,g.s-p.s)-p.h)>0?91:9):50+v.x*50)+'%';
- marker.style.top=(away?45:clamp(50-v.y*50,22,65))+'%';
+ marker.style.top=(away?45:clamp(50-v.y*50,skills.feedback?38:22,65))+'%';
  $('gateName').textContent=away?'返回路线':checkpoint===gates.length-1?(mountain?'起飞':'终点'):'检查点';
  $('distance').textContent=Math.round(d)+' m';
  marker.lastElementChild.style.transform='rotate('+(away?(marker.style.left==='91%'?-45:135):45)+'deg)'

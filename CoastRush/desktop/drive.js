@@ -144,20 +144,26 @@ function solid(x,s,r){
 function driver(d=0,offset=0){return {...sample(d,main,offset),v:0,side:0,steer:0,drift:0,boost:1,firing:false,grass:false}}
 function drive(p,input,dt,tune=activeSpec,bench=null){
  p.contact=p.bumperTouch=false;
+ const mode=driveModes[drivePrefs.mode];
  const pilot=chongqing&&!bench;
- const covered=pilot&&!p.street&&cqTunnel(p);
- const grip=cityMode&&!bench&&!covered&&typeof cityGrip!=='undefined'?cityGrip:1;
  let near=bench?null:nearest(p.x,p.s),off=bench?bench==="grass":!near.p||near.d>near.p.w+.5;
  const top=tune.limit/3.6;
  if(rally&&!bench&&(p.x<0||p.x>finishX))off=abs(p.s)>asphaltHalf+.5;
  if(cityMode&&!bench)off=false;
  p.grass=off;
- const gravel=p.gravel=!!(rally&&!bench&&!off&&near.p?.gravel);
+ const gravel=p.gravel=bench==='gravel'||!!(rally&&!bench&&!off&&near.p?.gravel);
+ const road=surfaceAt(p,off,gravel,bench);
+ const grip=roadAdhesion(road,tune,abs(p.v),mode);
  const loose=gravel?1/sqrt(tune.dirt):0;
  let speed=abs(p.v),steer=input.right-input.left;
- const steerRate=pilot?(steer?9.5:16):(steer?6.4:10);
- p.steer=mix(p.steer,steer,1-exp(-dt*tune.steering*steerRate));
- p.drift=mix(p.drift,+(input.slide&&speed>10),1-exp(-dt*4.8));
+ // Filter keyboard input at the physics rate. Keep very fast lane changes progressive.
+ const agile=clamp((62-speed)/23,0,1);
+ const sensitivity=drivePrefs.sensitivity/100;
+ const reversing=steer*p.steer<0;
+ const steerRate=reversing?22:!steer?17:(pilot?8.6:6.6)+agile*(pilot?4:4.6);
+ p.steer=mix(p.steer,steer,1-exp(-dt*tune.steering*steerRate*mode.response*sensitivity));
+ const handbrake=input.slide&&speed>10;
+ p.drift=mix(p.drift,+handbrake,1-exp(-dt*(handbrake?9:10)));
  p.firing=input.boost&&p.boost>0&&p.v>3&&input.gas&&!off&&!input.slide;
  // Keep the throttle recharge separate from regenerative drag and brake lights.
  const recover=tune.electric&&!input.gas&&!input.slide&&p.v>2&&!off;
@@ -170,10 +176,10 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  }
  p.boost=clamp(p.boost+dt*(p.firing?-.25:recharge),0,1);
  let throttle=input.gas-input.brake;
- let acc=throttle*p.v<0?tune.stop*grip:throttle<0?6:tune.power-tune.drag*speed;
+ let acc=throttle*p.v<0?tune.stop:throttle<0?6:tune.power-tune.drag*speed;
  if(tune.electric&&throttle>0&&p.v>=0){
   // Torque-limited launch, followed by a constant-power region (speed in m/s).
-  acc=min(tune.power*grip*(1-.25*loose),570/max(1,speed));
+  acc=min(tune.power*(1-.25*loose),570/max(1,speed));
  }
  if(gravel&&throttle*p.v<0)acc*=1-.23*loose;
  let resistance=loose*(.8+.00155*speed*speed)+1.4+.00046*speed*speed+(off?(2.8+.006*speed*speed)/tune.dirt:0)+(input.slide?6:0);
@@ -185,20 +191,30 @@ function drive(p,input,dt,tune=activeSpec,bench=null){
  }
  if(!input.brake)resistance+=regen*1.45;
  let thrust=throttle*acc+(p.firing?tune.nitro:0);
- if(pilot){
-  const steering=tune.steering*p.steer*clamp(p.v/8,-1,1)*1.9/(1+speed*.033);
-  thrust=cqHandling(p,tune,dt,grip,thrust,steering)
- }
+ thrust=gearbox(p,tune,dt,thrust,drivePrefs.manual&&!bench,mode);
+ const gain=pilot?1.9:1.74*(mountain?1.28:rally?1.16:campus?1.25:1);
+ // A short handbrake pull should tighten a turn even with the throttle pinned.
+ const tuck=handbrake?abs(p.steer)*p.drift*clamp((speed-12)/12,0,1):0;
+ if(thrust>0&&p.v>0)thrust*=1-.78*tuck;
+ resistance+=tuck*clamp((speed-22)*.19,0,3.2);
+ const steerCmd=gain*(1+.17*agile)*sensitivity*tune.steering*p.steer*clamp(p.v/(pilot?8:10),-1,1)/(1+speed*.033);
+ const loss=Math.sign(p.v)*min(speed/dt,resistance)+gravity;
+ thrust=tireStep(p,tune,dt,road,grip,thrust,steerCmd,mode,loss);
  let v=p.v+dt*(thrust-gravity);
  v=Math.sign(v)*max(0,abs(v)-dt*resistance);
  if(!p.firing&&v>top)v=max(top,v-dt*5);
  p.v=clamp(v,-14,p.firing?top+14:max(top,p.v));
- const turn=pilot?p.chassis.yaw:
-  (mountain?1.28:rally?1.16:campus?1.25:1)*(1-.13*loose)*tune.steering*p.steer*clamp(p.v/10,-1,1)*(1.74/(1+speed*.033))*(1+p.drift*.68*tune.slip)*(off?min(1.16,.75+.12*tune.dirt):1);
+ const body=p.chassis,turn=body.yaw;
  p.h+=turn*dt;
- const sideLag=pilot?.054:.095;
- let slip=-turn*p.v*(.085*loose+sideLag/tune.grip/grip**2+p.drift*.28*tune.slip+(off?.09/tune.dirt:0));
- p.side=mix(p.side,clamp(slip,-speed*.67,speed*.67),1-exp(-dt*tune.grip*grip*(1-.35*loose)*(10-6*p.drift)));
+ const delay=(pilot?.047:.063)*mode.slip/tune.grip/grip**1.6;
+ // Rear breakaway builds progressively. Constrain its slip angle, not the yaw rate.
+ const driftSide=-turn*p.v*p.drift*.21*tune.slip;
+ const sideLimit=speed*(.24+.06*tune.slip);
+ const slip=-turn*p.v*(delay+.064*loose+body.spin*.36+body.lock*.24)
+  +clamp(driftSide,-sideLimit,sideLimit);
+ const catchSlide=(!handbrake&&p.drift>.05)||p.side*steer>0;
+ const recovery=tune.grip*sqrt(grip)*(1-.26*loose)*(catchSlide?19:12-5*p.drift);
+ p.side=mix(p.side,clamp(slip,-speed*.67,speed*.67),1-exp(-dt*recovery));
  p.x+=(sin(p.h)*p.v+cos(p.h)*p.side)*dt;
  p.s+=(cos(p.h)*p.v-sin(p.h)*p.side)*dt;
  if(bench)return;

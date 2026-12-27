@@ -4,8 +4,8 @@ function su7Ultra(spec,paint){
  const root=new THREE.Group(),shell=new THREE.Group(),steering=new THREE.Group(),driverHead=new THREE.Group();
  const wheels=[],brakes=[],jets=[],rad=.358,L=spec.length/2,axle=1.5;
  root.add(shell);scene.add(root);shell.add(steering,driverHead);
- const glass=glossy(new THREE.MeshPhongMaterial({color:0x0c1825,shininess:110,transparent:true,opacity:.86,side:THREE.DoubleSide,depthWrite:false}),.14);
- const roof=glossy(new THREE.MeshPhongMaterial({color:0x101721,shininess:93,side:THREE.DoubleSide}),.15);
+ const glass=glossy(new THREE.MeshPhysicalMaterial({color:0x0c1825,ior:1.52,roughness:.11,transparent:true,opacity:.86,side:THREE.DoubleSide,depthWrite:false}),.14);
+ const roof=glossy(new THREE.MeshPhysicalMaterial({color:0x101721,ior:1.52,roughness:.14,side:THREE.DoubleSide}),.15);
  const accent=basic(0xffbd0a),ice=basic(0xc9faff),signal=basic(0xff273b);
  const B=(...args)=>rounded(shell,...args),line=(...args)=>pipe(shell,...args);
  const sh=mesh(new THREE.PlaneGeometry(3.03,6.3),carShadow,root);

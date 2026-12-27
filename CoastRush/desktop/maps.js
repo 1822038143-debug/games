@@ -80,6 +80,9 @@ const mapConfigs=[
  {id:'tokyo',title:'东京 · 湾岸夜行',raceName:'东京夜行赛',kind:'circuit',
   previousKey:'tokyo-night-bay-v1',halfWidth:7,gateCount:24,gateWindow:85,
   height:tokyoHeight,paths:tokyoNightPath},
+ {id:'hongkong',aliases:['hk'],title:'香港 · 维港双隧',raceName:'维港环城赛',kind:'circuit',
+  previousKey:'cr-hk-harbour-v1',halfWidth:11.6,gateCount:20,gateWindow:75,
+  height:(x,s)=>hkHeight(x,s),paths:()=>hkPaths()},
  {id:'coast',title:'晴湾海岸',raceName:'环岛赛',kind:'circuit',halfWidth:10.4,
   previousKey:'coastrush-best',gateCount:11,gateWindow:90,
   height:(x,s)=>2.2*sin(s*.015)+4*sin(s*.006)+4*sin(x*.012)+0.018*x+1.8*cos(x*.02+s*.022),
@@ -105,6 +108,8 @@ const activeMap=mapRegistry.get(requestedMap)||mapRegistry.get('pku');
 const {id:mapId,raceName,previousKey:previousRecordKey}=activeMap;
 const recordKey=activeMap.recordKey??(previousRecordKey+'-wide');
 const mountain=activeMap.kind==='climb';
-const beijing=mapId==='beijing',chongqing=mapId==='chongqing',tokyo=mapId==='tokyo',cityMode=beijing||chongqing||tokyo;
-const cityPrefix=chongqing?'cr-cq-':tokyo?'cr-tk-':'cr-bj-',cityName=chongqing?'重庆':tokyo?'东京':'北京';
+const hongkong=mapId==='hongkong';
+const beijing=mapId==='beijing',chongqing=mapId==='chongqing',tokyo=mapId==='tokyo',cityMode=beijing||chongqing||tokyo||hongkong;
+const leftTraffic=tokyo||hongkong;
+const cityPrefix=hongkong?'cr-hk-':chongqing?'cr-cq-':tokyo?'cr-tk-':'cr-bj-',cityName=hongkong?'香港':chongqing?'重庆':tokyo?'东京':'北京';
 const rally=activeMap.kind==='stage',campus=mapId==='pku',muchen=mapId==='muchen';

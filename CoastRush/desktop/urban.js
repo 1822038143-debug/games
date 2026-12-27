@@ -267,7 +267,7 @@ function setupCityEvents(names,loops){
   cityLinks.push(trafficLoop(legs.slice().reverse().map(([id,a,b,dir=1])=>[id,b,a,-dir])))
  }
 }
-if(chongqing)buildChongqingNetwork();else if(tokyo)buildTokyoNetwork();else if(beijing){buildNetwork();buildEvents()}
+if(hongkong)buildHKNetwork();else if(chongqing)buildChongqingNetwork();else if(tokyo)buildTokyoNetwork();else if(beijing){buildNetwork();buildEvents()}
 
 function cityProgress(){
  if(!cityEvent)return nearest(p.x,p.s,true);

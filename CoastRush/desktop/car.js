@@ -1,6 +1,7 @@
 'use strict';
 const paintColors=[0xe70d0e,0xffae09,0x1bb6e6,0xebeef5,0x863cff];
-const bodyMat=new THREE.MeshPhongMaterial({color:paintColors[0],specular:0xffecd6,shininess:42,side:THREE.DoubleSide});
+const autoPaint=color=>new THREE.MeshPhysicalMaterial({color,metalness:.28,roughness:.26,clearcoat:1,clearcoatRoughness:.13,side:THREE.DoubleSide});
+const bodyMat=autoPaint(paintColors[0]);
 function glossy(mat,strength){
  mat.onBeforeCompile=shader=>{
  Object.assign(shader.uniforms,probeUniforms);
@@ -16,7 +17,7 @@ function glossy(mat,strength){
  };mat.customProgramCacheKey=()=>"clearcoat"+strength;return mat
 }
 glossy(bodyMat,.115);
-const windows=glossy(new THREE.MeshPhongMaterial({color:0x071226,side:THREE.DoubleSide,shininess:80}),.23);
+const windows=glossy(new THREE.MeshPhysicalMaterial({color:0x071226,side:THREE.DoubleSide,roughness:.13,ior:1.52}),.23);
 const rubber=basic(0x11111b),carbon=basic(0x1d202b),chrome=basic(0xb6c2cf),black=basic(0x080910),red=basic(0xff2433),light=basic(0xfffadf);
 function box(parent,mat,x,y,z,w,h,d){
  let ob=mesh(new THREE.BoxGeometry(w,h,d),mat,parent);ob.position.set(x,y,z);return ob
@@ -65,15 +66,15 @@ function pose(model,p,dt){
  root.position.copy(pos(p,0,0,.094));
  if(model.dashboard&&model===player&&camMode===3)model.dashboard(p);
  if(model.needles&&model===player){
- const speed=abs(p.v||0)*3.6,gear=Number(gearAt(speed))||1;
- const rev=clamp(.12+speed/model.spec.limit*model.spec.gears/gear*.85,.12,1);
+ const speed=abs(p.v||0)*3.6;
+ const rev=p.revs??.12;
  const values=[rev,clamp(speed/model.spec.limit,0,1),p.boost];
  model.needles.forEach((needle,i)=>needle.rotation.z=2.15-4.3*values[i])
  }
  let pitch=(pos(p,0,1).y-pos(p,0,-1).y)/2,roll=(pos(p,1).y-pos(p,-1).y)/2;
  root.rotation.set(pitch,-p.h,roll,'YXZ');
  shell.position.y=(p.grass?.021:.003)*sin(p.s*1.7+p.x)*min(1,abs(p.v||0)*.05);shell.rotation.z=mix(shell.rotation.z,(p.steer||0)*min(.045,abs(p.v||0)*.0017)*(1+model.spec.ride),1-exp(-dt*7));shell.rotation.x=mix(shell.rotation.x,p.braking&&p.v>2?-.025:p.firing?.019:0,1-exp(-dt*8));
- if(chongqing){
+ if(model===player){
   const body=p.chassis;
   shell.position.y=body?.heave||0;
   shell.rotation.x=body?.pitch||0;
@@ -86,7 +87,8 @@ function pose(model,p,dt){
  }
  for(const w of wheels){
   w.rotation.order='YXZ';
-  w.rotation.x-=(p.v||0)*dt/(model.rad||.36);
+  const driven=w.position.z<0?model.spec.frontDrive:1-model.spec.frontDrive;
+  w.rotation.x-=(p.v||0)*dt/(model.rad||.36)*(1+driven*2*(p.chassis?.spin||0)-min(1,2*(p.chassis?.lock||0)));
   w.rotation.y=w.position.z<0?-(p.steer||0)*.21:0;
   if(w.carrier)w.carrier.rotation.x=-w.rotation.x
  }

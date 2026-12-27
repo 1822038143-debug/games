@@ -4,16 +4,18 @@ const shadowRes=2048,depthTarget=new THREE.WebGLRenderTarget(shadowRes,shadowRes
 depthTarget.depthTexture=new THREE.DepthTexture(shadowRes,shadowRes,THREE.UnsignedIntType);
 const sunView=new THREE.OrthographicCamera(-92,92,92,-92,110,480);
 const casters=new THREE.Scene(),lightSpace=new THREE.Matrix4();
-const shadeUniforms={lightSpace:{value:lightSpace},depthField:{value:depthTarget.depthTexture},inStudio:{value:0}};
+const shadeUniforms={...skyU,lightSpace:{value:lightSpace},depthField:{value:depthTarget.depthTexture},inStudio:{value:0}};
 const sunShader=`
+ uniform float detailLevel,shadowStep,duskGlow,dayLight; uniform vec3 solarDir; uniform vec4 carFoot[5];
  uniform sampler2D depthField;uniform mat4 lightSpace;uniform float inStudio;
  float shadeAt(vec3 positionWS){
  vec3 q=(lightSpace*vec4(positionWS,1.)).xyz*.5+.5;
  float edge=max(abs(q.x-.5),abs(q.y-.5));
  if(edge>.498||inStudio>.5)return 0.;
- vec2 d=vec2(.00051,0.);
+ vec2 d=vec2(shadowStep,0.);
  float z=q.z-.0006;
  float p=step(textureLod(depthField,q.xy,0.).x,z)*.20;
+ if(detailLevel<.5)return p*5.*(1.-smoothstep(.35,.498,edge));
  for(int i=0;i<4;i++){
  float a=float(i)*1.5708+.34;
  p+=.125*step(textureLod(depthField,q.xy+vec2(cos(a),sin(a))*d.x,0.).x,z);
@@ -43,7 +45,7 @@ function refreshLightField(){
  lightSpace.multiplyMatrices(sunView.projectionMatrix,sunView.matrixWorldInverse);
  renderer.setRenderTarget(depthTarget);renderer.render(casters,sunView);renderer.setRenderTarget(null)
  }
- if(panorama.image&&center.distanceToSquared(lastProbe)>14*14){
+ if(panorama.image&&center.distanceToSquared(lastProbe)>vista.probeStep*vista.probeStep){
  lastProbe.copy(center);
  let hide=[...roster.map(a=>a.root),...traffic.map(a=>a.root),gate,marks],visible=hide.map(a=>a.visible);
  hide.forEach(a=>a.visible=false);
@@ -79,7 +81,7 @@ const mirrorShader=`
  uniform mat4 roadView;
  uniform float rainGloss;
  vec3 wetSurface(vec3 rgb,vec3 wp,vec3 normal,vec3 eye,float mask){
- if(rainGloss<.5)return rgb;
+ if(rainGloss<.01)return rgb;
  vec4 clip=roadView*vec4(wp,1.);
  vec2 uv=clip.xy/max(.00001,clip.w)*.5+.5;
  float grain=sin(wp.x*6.+cos(wp.z*16.))*.0014;

@@ -1,9 +1,9 @@
 'use strict';
 // Vehicle axes: +Y up, -Z forward. Wheel groups rotate independently of the suspended shell.
-const paintFinish=hex=>glossy(new THREE.MeshPhongMaterial({color:hex,side:THREE.DoubleSide,specular:0xffffff,shininess:108}),.088);
+const paintFinish=hex=>glossy(autoPaint(hex),.088);
 const graphite=new THREE.MeshPhongMaterial({color:0x171c25,shininess:24,side:THREE.DoubleSide});
 const satin=new THREE.MeshPhongMaterial({color:0x363d46,shininess:32,side:THREE.DoubleSide});
-const alloyMat=glossy(new THREE.MeshPhongMaterial({color:0xabb2bc,shininess:92,side:THREE.DoubleSide}),.38);
+const alloyMat=glossy(new THREE.MeshStandardMaterial({color:0xabb2bc,metalness:.82,roughness:.24,side:THREE.DoubleSide}),.38);
 const tread=new THREE.MeshPhongMaterial({color:0x101115,shininess:4,specular:0x0b0b0b,side:THREE.DoubleSide});
 const scarlet=basic(0xff1727),ledWhite=basic(0xfff8dc),amber=basic(0xff9032),lensRed=basic(0x810719);
 const roundCache=new Map();
@@ -95,7 +95,7 @@ function coachbuilt(spec,paint){
  const root=new THREE.Group(),shell=new THREE.Group(),wheels=[],jets=[],brakes=[],needles=[];
  root.add(shell);scene.add(root);
  const sport=spec.id==='a3',truck=spec.id==='trx',muscle=spec.id==='v8',hatch=spec.id==='rs';
- const glass=glossy(new THREE.MeshPhongMaterial({color:0x07111c,shininess:82,transparent:true,opacity:.89,side:THREE.DoubleSide,depthWrite:false}),.25);
+ const glass=glossy(new THREE.MeshPhysicalMaterial({color:0x07111c,ior:1.52,roughness:.12,transparent:true,opacity:.89,side:THREE.DoubleSide,depthWrite:false}),.25);
  const w=spec.width/2,L=spec.length/2,rad=truck?.445:muscle?.36:sport?.355:.34,base=truck?.355:sport?.197:.17;
  const axle=truck?1.465:muscle?1.493:sport?1.34:1.283;
  const belt=truck?1.28:muscle?.914:sport?.99:1.025,top=truck?1.965:muscle?1.331:sport?1.475:1.50;

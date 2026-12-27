@@ -155,3 +155,108 @@
  #skills{top:23%;font-size:11px}
  #skillDetail{display:none}
 }
+
+/* Driver setup • v0.4 */
+#handlingButton{display:flex;align-items:center;gap:9px;margin-top:10px;padding:6px 10px;pointer-events:auto;background:#061523ce;color:#effaff;border:1px solid #aecfea59;border-left:3px solid #61f1dc;border-radius:3px;font:700 12px Arial,"Microsoft YaHei";white-space:nowrap}
+#handlingButton:hover{background:#0b3552}
+#handlingButton kbd{padding:1px 4px;border:1px solid #cadeef88;color:#c4d9e7;background:none;border-radius:3px;font:700 11px Arial}
+#driveRoad{color:#7dfde3}#driveSignal{color:#ffda31}#driveSignal:empty{display:none}
+#handlingPanel{color:#f6faff;background:#0c1c2d;width:min(786px,94vw);max-height:94vh;overflow:auto;margin:auto;border:none;border-top:4px solid #ffda2c;padding:0;border-radius:6px;box-shadow:0 28px 85px #0008;user-select:none}
+#handlingPanel::backdrop{background:#041024a6;backdrop-filter:blur(6px)}
+#handlingPanel .driveWrap{display:grid;grid-template-columns:36% 1fr}
+.driveReadout{display:flex;flex-direction:column;justify-content:center;padding:28px 25px;background:radial-gradient(ellipse at 50% 48%,#17436080,transparent 75%),#0a1828;text-align:center;border-right:1px solid #3b536a}
+.driveReadout small{font:italic 900 12px Arial;letter-spacing:.18em;color:#ffde4c}
+#driveModel{font:bold italic 24px Arial;margin:18px 0 5px}
+#driveLayout{font-size:13px;color:#8ce8db}
+#driveDiagram{stroke:none;stroke-width:1;width:100%;max-height:248px;margin:11px auto;display:block}
+#driveTelemetry{font-size:15px;font-weight:bold}.loadCaption{margin-top:8px;color:#91aaba;font-size:11px}
+.driveAdjust{padding:26px 32px 28px}
+.driveTitle,.driveActions,.driveAdjust label{display:flex;justify-content:space-between;align-items:center}
+.driveTitle h2{margin:0;font-size:26px;font-style:italic}
+#handlingPanel button,#driveTransmission{border:0;background:#23394f;color:white;border-radius:4px;font:bold 15px Arial,"Microsoft YaHei";padding:12px;cursor:pointer;white-space:nowrap}
+#handlingPanel button:hover{background:#33506c}
+#handlingPanel button:focus-visible,#driveTransmission:focus-visible,#handlingPanel input:focus-visible{outline:2px solid #64f9e3;outline-offset:3px}
+#handlingPanel #driveDefault{color:#adc5d8;font-size:13px;padding:5px 0;background:none}
+.modePicks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:18px}
+#handlingPanel button[aria-pressed=true],#handlingPanel #applyDrive{background:#ffdb30;color:#102031}
+#modeNotes{color:#c8dce9;font-size:13px;line-height:1.55;margin:10px 0 14px}
+.driveAdjust label{border-top:1px solid #32455b;padding:13px 0;font-size:15px;font-weight:bold;cursor:pointer}
+.driveAdjust small{display:block;color:#9bb6c9;font-size:12px;font-weight:400;margin-top:4px}
+#shiftNotes{margin:-7px 0 14px}
+#driveTransmission{font-size:14px;padding:7px 10px;min-width:110px}
+#driveTransmission:disabled{color:#bcd3e2;cursor:default}
+.driveAdjust input[type=checkbox]{appearance:none;width:45px;height:24px;flex-shrink:0;padding:3px;background:#40536a;cursor:pointer;border-radius:20px;margin:0}
+.driveAdjust input[type=checkbox]:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:white;transition:transform .13s}
+.driveAdjust input[type=checkbox]:checked{background:#53dfcb}.driveAdjust input[type=checkbox]:checked:before{transform:translateX(21px);background:#113039}
+.driveActions{gap:10px;margin-top:10px}.driveActions button{flex:1}#handlingPanel #applyDrive{flex:1.7}
+#hud #gear{min-width:12%;width:auto;padding:0 4px;left:50%;transform:translateX(-50%);border-radius:30px}
+#hud.cqCockpit #gear{transform:none;min-width:24px}
+@media(max-width:680px){
+ #handlingPanel .driveWrap{display:block}.driveReadout{padding:12px}.driveReadout small,#driveDiagram,.loadCaption,#driveTelemetry{display:none}
+ #driveModel{margin:0 0 3px;font-size:20px}.driveAdjust{padding:15px}
+}
+
+#hud #gear.revLimit{background:#ff553d;color:white;box-shadow:0 0 13px #ff4c37bb}
+
+.driveAdjust .steerTune{display:grid;grid-template-columns:minmax(104px,1fr) minmax(70px,1.45fr) 50px;gap:12px}
+#driveSteer{appearance:none;width:100%;height:24px;margin:0;cursor:pointer;border-radius:4px;background:linear-gradient(to right,#53dfcb var(--fill),#40536a var(--fill)) center / 100% 5px no-repeat}
+#driveSteer::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:#f7feff;border:3px solid #53dfcb;box-shadow:0 1px 6px #02111f}
+#driveSteer::-moz-range-thumb{width:11px;height:11px;background:#f7feff;border:3px solid #53dfcb;border-radius:50%}
+#steerPct{text-align:right;font:800 16px Arial;color:#7dfde3}
+@media(max-height:640px){.driveAdjust{padding:15px 24px}.driveAdjust label{padding:9px 0}.driveReadout{padding:14px 20px}}
+
+#visualButton{display:block;margin-top:6px;pointer-events:auto;background:#071728d9;border:1px solid #ffffff32;color:#ffe299;font:700 12px "Microsoft YaHei";padding:5px 13px;border-left:3px solid #ffbe62;cursor:pointer}
+#visualButton kbd{padding:0 4px;border:1px solid #ffffff66;color:white;border-radius:3px}
+#visualPanel{position:fixed;margin:auto 3vw auto auto;width:min(335px,85vw);max-height:88vh;padding:24px;border:1px solid #a6cbe444;color:#ecf5ff;background:linear-gradient(156deg,#162a41f7,#071121f7);border-radius:15px;box-shadow:0 16px 48px #07112150;font:600 14px "Microsoft YaHei",sans-serif}
+#visualPanel::backdrop{background:#030b180d}
+#visualPanel h2{font-size:26px;margin:4px 0 20px}
+#visualPanel small,#timeRead{letter-spacing:2px;color:#ffcf56}
+#visualPanel .presets{display:flex;gap:5px;margin-top:10px}
+#visualPanel :is(button,select){background:#1d354d;color:#eff5ff;flex:1;border:1px solid #cce6ff27;font:700 13px "Microsoft YaHei";padding:9px 3px;cursor:pointer;border-radius:5px}
+#visualPanel button:hover{border-color:#ffcf56}
+#visualPanel button[aria-pressed=true],#visualPanel #backDrive{background:#ffdb43;color:#101c2a}
+#visualPanel p{font-size:12px;color:#afc3d4;margin:10px 0 15px}
+#visualPanel fieldset{border:none;border-top:1px solid #ffffff21;padding:13px 0 0;margin:21px 0 12px}
+#visualPanel legend{padding-right:14px}
+#visualPanel label{display:flex;gap:9px;align-items:center;margin:12px 0}
+#visualPanel input{accent-color:#ffcf56;margin:0}
+#sunHour{width:100%}
+#visualPanel :disabled{opacity:.55}
+
+
+/* Personal time trial */
+#ghostBadge{display:block;margin:7px 0 0;padding:6px 10px;background:#061727ed;color:#89efff;border:0;border-left:3px solid currentColor;font:700 13px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.25px;cursor:pointer;pointer-events:auto}
+#ghostBadge::before{content:"◈";margin-right:7px}
+#ghostBadge::after{content:"Y";color:#cfdfeb;border:1px solid #ffffff55;border-radius:4px;padding:0 4px;margin-left:12px;font:700 11px Arial}
+#ghostBadge[aria-pressed=false]{color:#bec8d5}
+#ghostBadge[hidden],#ghostReport[hidden]{display:none}
+#ghostReport{margin:12px 0;padding:12px 14px;background:#071727;border-radius:6px;color:#b1c7dd;font-size:13px;text-align:left;line-height:1.5}
+.ghostTitle{display:flex;align-items:center;justify-content:space-between;color:#80ebff}
+.ghostTitle strong{color:#fff;font-size:16px}
+#splitList{max-height:min(26vh,220px);overflow-y:auto;margin:6px 0;scrollbar-width:thin}
+#splitList table{width:100%;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}
+#splitList th{position:sticky;top:0;background:#071727;color:#869fb7;font-weight:500}
+#splitList :is(td,th){padding:4px 0}
+#splitList td{border-top:1px solid #bddaff15}
+#splitList :is(td,th):first-child{text-align:left}
+#splitList tr:last-child td{font-weight:800;color:#ffdd54}
+#ghostBadge.ahead,#splitList .ahead:last-child{color:#5cf5bd}
+#ghostBadge.behind,#splitList .behind:last-child{color:#ff9575}
+#ghostSave{font-size:13px;color:#fff}
+.card:has(#ghostSave){width:min(555px,96vw);padding:20px 26px}
+.card:has(#ghostSave) h1{margin:12px 0 4px;font-size:29px}
+.card:has(#ghostSave) :is(.guide,#colors){display:none}
+@media(max-height:700px){#ghostBadge{padding:3px 7px;font-size:12px}.card:has(#ghostSave) .brand{display:none}}
+
+
+#sprintIntro{display:table;margin:0 auto 9px;background:#041522e8;border-left:3px solid #81f4ff;color:#9ff5ff;font:700 13px "Microsoft YaHei";padding:7px 15px;letter-spacing:.5px}
+#sprintIntro[hidden]{display:none}
+#splitList tr td.ahead{color:#5cf5bd}
+#splitList tr td.behind{color:#ff9575}
+.card:has(#ghostSave)>button:not([hidden]){display:inline-block;width:calc(50% - 5px);font-size:15px;padding:11px;margin-top:6px}
+.card:has(#ghostSave)>#start{background:#ffda2c;color:#101d30}
+.card:has(#ghostSave)>#start:hover{background:#ffeb88}
+.card:has(#ghostSave) small{display:block;margin-top:12px}
+.card:has(#ghostSave) #ghostReport{border-top:1px solid #6ee9ff55}
+@media(max-width:530px){#splitList table{font-size:10px}.card:has(#ghostSave){padding:14px}#ghostReport{padding:9px}}
+

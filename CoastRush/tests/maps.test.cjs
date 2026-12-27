@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),test=require('node:test');
 const vm=require('node:vm'),path=require('node:path'),fs=require('node:fs');
 const THREE=require('../vendor/three.min.js');
-const sources=['routes','specs','muchen','passes','mountain','chongqing','maps','drive','urban'].map(name=>
+const sources=['routes','specs','muchen','passes','mountain','chongqing','hongkong','maps','dynamics','drive','urban'].map(name=>
  new vm.Script(fs.readFileSync(path.join(__dirname,'../desktop',name+'.js'),'utf8'),{filename:name+'.js'}));
 function load(search,hash=''){
  const ctx=vm.createContext({location:{search,hash},THREE,URLSearchParams,assert});
@@ -10,7 +10,7 @@ function load(search,hash=''){
  return code=>vm.runInContext(code,ctx)
 }
 const cases=[
- ['tianmen',17,'cr-tianmen-flight-v2'],['chongqing',19,'cr-cq-ring-v1-wide'],['beijing',24,'beijing-third-ring-v1-wide'],['tokyo',24,'tokyo-night-bay-v1-wide'],['pku',9,'yanyuan-best-wide'],['coast',11,'coastrush-best-wide'],
+ ['hongkong',20,'cr-hk-harbour-v1-wide'],['tianmen',17,'cr-tianmen-flight-v2'],['chongqing',19,'cr-cq-ring-v1-wide'],['beijing',24,'beijing-third-ring-v1-wide'],['tokyo',24,'tokyo-night-bay-v1-wide'],['pku',9,'yanyuan-best-wide'],['coast',11,'coastrush-best-wide'],
  ['rally',[29,27],'cr-ridge-long-best-wide'],['muchen',[27,28],'muchen100-timed-wide']
 ];
 for(const [id,counts,key] of cases)test(id+' route, timing and gate edges',()=>{
@@ -107,5 +107,29 @@ test('Chongqing grip, body motion and bridge contact follow the fixed physics st
   assert.ok(Math.max(...crossing.chassis.travel)>.001);
   assert.notEqual(crossing.chassis.travel[0],crossing.chassis.travel[2]);
   assert.equal(driver().chassis,undefined)
+ }`)
+});
+
+test('Nanshan: six cars clear three wet bends with digital steering and a handbrake pull',()=>{
+ load('?map=chongqing')(`{
+  const route=avenues[5];cityGrip=.9;
+  for(const apex of [1548,5368,5934])for(const spec of fleet){
+   let d=apex-45,sign=0,peak=0;
+   const car={...driver(),...sample(d,route),v:110/3.6};
+   for(let k=0;k<960&&d<apex+80;k++){
+    // Re-evaluate a left/right key press every 50 ms. Use the actual guardrail collision code.
+    if(k%6===0){
+     const q=sample(d+9+car.v*.31,route);
+     const err=delta(atan2(q.x-car.x,q.s-car.s)-car.h)-car.steer*.034;
+     sign=abs(err)<.024?0:Math.sign(err)
+    }
+    const slide=d>apex-23&&d<apex+9;
+    drive(car,{gas:1,brake:0,boost:0,left:+(sign<0),right:+(sign>0),slide:+slide},step,spec);
+    assert.ok(!car.contact,spec.id+' struck rail at '+d);
+    if(slide)peak=max(peak,abs(car.side));
+    d=car.station
+   }
+   assert.ok(d>=apex+80&&peak>2,spec.id+' at '+apex)
+  }
  }`)
 });

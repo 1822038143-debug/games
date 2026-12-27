@@ -4,10 +4,11 @@ const stormWet={value:0},rainTime={value:0};
 let stormFx,stormNoise,thunder,flashAt=8,echoAt=Infinity;
 function setCityWeather(n,persist=true){
  if(racing()&&cityEvent===4&&n!==3){cityControls();tell('暴雨穿城 · 天气固定');return}
+ if(persist&&n!==cityWeather)autoSky();
  cityWeather=n;nightMode=n!==0;
  cityGrip=[1,1,.90,.76][n];
  wetUniforms.rainGloss.value=+(n>=2);
- scene.fog.density=n===3?(chongqing?.00194:.00465):chongqing?.00083:.00142;
+ scene.fog.density=n===3?(hongkong?.00164:chongqing?.00194:.00465):hongkong?.00049:chongqing?.00083:.00142;
  applyEnvironment();
  if(persist){
   saveItem(cityPrefix+'sky',n);saveItem(cityPrefix+'weather',+(n>=2))
@@ -184,8 +185,10 @@ function windshieldFrame(fx,dt,speed){
 }
 
 function cityShelter(q){
+ if(!cityMode)return rally&&!!tubeAt(q.x,q.s);
  const hit=cityMatch(q.x,q.s,q.lift||0);
  if(!hit)return false;
+ if(hongkong)return hkTunnel(hit);
  if(tokyo)return false;
  if(chongqing)return !hit.street&&cqTunnel(hit);
  if(!hit.street&&inCut(hit.l))return true;
@@ -217,18 +220,19 @@ function stormAudio(active){
 }
 function stormFrame(dt){
  if(chongqing)cqCovered=cityShelter(p);
- const active=cityWeather===3&&!(chongqing?cqCovered:cityShelter(p));
- stormWet.value=+active;rainTime.value+=dt;
+ if(!cityMode)cityHead.value.set(p.x,-p.s,sin(p.h),-cos(p.h));
+ const active=vista.rain>.005&&!(chongqing?cqCovered:cityShelter(p));
+ stormWet.value=active?vista.rain:0;rainTime.value+=dt;
  stormAudio(active);
  if(!stormFx&&!active)return;
  if(!stormFx)stormFx=createStorm();
  const {rain,spray,glass}=stormFx;
- rain.visible=spray.visible=active;glass.hidden=!active||camMode!==3;
+ rain.geometry.setDrawRange(0,2*Math.round(12500*stormWet.value));rain.visible=spray.visible=active;glass.hidden=!active||camMode!==3;
  if(glass.hidden){stormFx.blade=null;stormFx.drops.length=0}
- if(!active){if(nightMode)scene.fog.color.setHex(0x131c36);return}
+ if(!active){if(cityMode&&nightMode)scene.fog.color.setHex(0x131c36);return}
  if(time>=flashAt){echoAt=time+1.35;flashAt=time+9+Math.random()*9}
  const t=time-echoAt+1.35,f=t>0&&t<.37?(.6+.4*cos(46*t))*exp(-7*t):0;
- scene.fog.color.setRGB(.014+.47*f,.025+.52*f,.06+.65*f);
+ if(cityMode)scene.fog.color.setRGB(.014+.47*f,.025+.52*f,.06+.65*f);
  const v=abs(p.v),dx=sin(p.h),ds=cos(p.h),uniforms=rain.material.uniforms;
  const gradeX=(deckY(p,p.x+1,p.s)-deckY(p,p.x-1,p.s))*.5;
  const gradeS=(deckY(p,p.x,p.s+1)-deckY(p,p.x,p.s-1))*.5;

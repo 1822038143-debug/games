@@ -30,7 +30,7 @@ function citySurface(material){
    float side=abs(vMapUv.x-.5)*2.;
    float lit=pow(.5+.5*cos(station*${(TAU*Math.round(L/36)/L).toFixed(9)}),3.)*(.22+.78*side);
    ${tokyo?'lit=mix(.24,lit,smoothstep(0.,1.,vColor.r));':''}
-   float cut=${tokyo?'0.':chongqing?'(1.-smoothstep(190.,207.,abs(wp.z)))*(1.-smoothstep(12.,15.,abs(wp.x)))':'smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station))'};
+   float cut=${hongkong?'(1.-smoothstep(801.,823.,abs(wp.z)))*max(step(wp.x,-1860.),step(1650.,wp.x))':tokyo?'0.':chongqing?'(1.-smoothstep(190.,207.,abs(wp.z)))*(1.-smoothstep(12.,15.,abs(wp.x)))':'smoothstep(7824.,7840.,station)*(1.-smoothstep(8232.,8246.,station))'};
    vec2 r=wp.xz-cityHead.xy;
    float f=dot(r,cityHead.zw);
    float lateral=abs(dot(r,vec2(cityHead.w,-cityHead.z)));
@@ -61,7 +61,7 @@ function citySurface(material){
    }
    stain=min(1.,stain+.26*stormWet);
    asphaltNight+=vec3(.042,.063,.086)*max(0.,drop)*(.35+head+lit);
-   vec3 reflected=wetSurface(asphaltNight,wp,nor,eye,.29+.69*stain+.12*tire);
+   vec3 reflected=wetSurface(asphaltNight*wearTint,wp,nor,eye,.29+.69*stain+.12*tire);
    vec3 lightPools=vec3(.45,.21,.07)*lit*(.045+.23*stain)*rainGloss;
    ${chongqing?`
    // Suppress the wet mirror on the covered deck only, keeping the upper road lit.
@@ -77,6 +77,7 @@ function citySurface(material){
     lightPools+=vec3(.72,.016,.006)*streak*falloff*(.1+rainGloss*(1.-roof)*(.24+.76*stain));
    }
    `:''}
+   ${hongkong?'reflected=mix(reflected,asphaltNight+.023,cut);':''}
    outgoingLight=mix(outgoingLight,reflected+lightPools+head*vec3(.009,.014,.026),max(cityLight,cut));
    #include <opaque_fragment>`)
  };
@@ -84,14 +85,6 @@ function citySurface(material){
 }
 function buildCity(){
  scene.fog=new THREE.FogExp2(0x9cabbb,.00142);
- sky.material.uniforms.cityLight=cityLight;
- sky.material.fragmentShader='uniform float cityLight;\n'+sky.material.fragmentShader.replace('#include <colorspace_fragment>',`
-  vec3 d=normalize(v);
-  float t=exp(-4.*max(0.,d.y));
-  vec3 haze=mix(vec3(.002,.004,.018),vec3(.044,.072,.157),t);
-  haze+=vec3(.065,.012,.036)*t*pow(.5+.5*d.x,4.);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,haze+.045*gl_FragColor.rgb,cityLight);
-  #include <colorspace_fragment>`);
  const bulbs=new Batch(),tunnelHalos=new Batch();
  const walls=new Batch(),light=new Batch(),beams=new Batch(),windows=new Batch(),concrete=new Batch();
  const halo=texture(128,128,c=>{
@@ -119,7 +112,7 @@ function buildCity(){
   band(turf,-14,14,-.54,0x1a2233);
   for(let j=0;j<4;j++)band(paving,w*(j/2-1),w*((j+1)/2-1),.062,0xffffff,j/4,(j+1)/4);
   if(i%4===0)for(const z of [-8,-4,0,4,8])band(lines,z-.078,z+.078,.092,0xc8d7ef);
-  const tunnel=chongqing?cqTunnel(a):inCut(a.l);
+  const tunnel=hongkong?hkTunnel(a):chongqing?cqTunnel(a):inCut(a.l);
   for(const j of [-1,1]){
    if(streetOpening(a,j))continue;
    band(lines,j*11,j*11.17,.098,j===-1?0xffb441:0xf3faff);
@@ -137,7 +130,7 @@ function buildCity(){
     trim(light,f,g,4.2,4.47,0x05c7dc);
     trim(light,f,g,4.57,4.62,0x6edbe8);
     if(i%5===0){band(light,j*5,j*5.6,7.17,0xffedc9);glow(pos(a,j*5.3,0,7.1),5,2,0xffab54,a,tunnelHalos)}
-  }else if(i%12===0&&(!tokyo||!nearJunction(a,135)))lamp(a,j)
+  }else if(i%12===0&&(!hongkong||!nearJunction(a,36))&&(!tokyo||!nearJunction(a,135)))lamp(a,j)
   }
   if(tunnel){
    band(concrete,-12,12,7.36,0x222944);
@@ -145,9 +138,9 @@ function buildCity(){
     band(concrete,j*6.35,j*6.73,7.28,0x111322);
     band(light,j*7.4,j*7.48,7.24,0xffb66b)
    }
-   if(chongqing?(!cqTunnel(main[i-1])||!cqTunnel(b)):(!inCut(a.l-3)||!inCut(b.l)))trim(concrete,pos(a,-12),pos(a,12),7.36,9.4,0x495167)
+   if(hongkong?(!hkTunnel(main[i-1])||!hkTunnel(b)):chongqing?(!cqTunnel(main[i-1])||!cqTunnel(b)):(!inCut(a.l-3)||!inCut(b.l)))trim(concrete,pos(a,-12),pos(a,12),7.36,9.4,0x495167)
   }
-  if(!chongqing&&ground(a.x,a.s)>5&&i%12===0&&!nearJunction(a,32))block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
+  if(!chongqing&&!hongkong&&ground(a.x,a.s)>5&&i%12===0&&!nearJunction(a,32))block(up(pos(a),-16),4,15.35,3.1,0x394054,a.h);
  }
  // Vertical city facades. Different window rhythms share a single atlas.
  const glass=texture(1024,1024,(c,w,h)=>{
@@ -195,7 +188,7 @@ function buildCity(){
   if(h>85)rod(low[0],up(low[0],1.5),.65,0xff353e,.5,4,light)
  }
  const ctx={walls,bulbs,light,concrete,windows,trim,lamp,tower,facade,glow};
- if(tokyo)buildTokyoWorld(ctx);else if(chongqing)buildCQWorld(ctx);else{
+ if(hongkong)buildHKWorld(ctx);else if(tokyo)buildTokyoWorld(ctx);else if(chongqing)buildCQWorld(ctx);else{
  // Guomao towers, a waisted crown and the cantilevered TV headquarters.
  tower(2400,-54,84,82,243,0xb4c7d8,0xffd293,true);
  tower(2070,-145,64,62,171,0xb4d6ff,0x4ae5ff);
@@ -338,10 +331,10 @@ function buildCity(){
  buildStreets(ctx);
  // Base of the city below the open cut, never at bridge height.
  const floor=mesh(new THREE.PlaneGeometry(8000,8000),basic(0x141b28));
- floor.rotation.x=-Math.PI/2;floor.position.y=chongqing?-85:-12;floor.material.userData.flat=true;
+ floor.rotation.x=-Math.PI/2;floor.position.y=chongqing||hongkong?-85:-12;floor.material.userData.flat=true;
  function finish(batch,material,name,range=1200){
   if(!batch.xyz.length)return;
-  material.userData.detailRange=range;
+  material.userData.detailRange=hongkong&&range>=1200?2750:range;
   batch.finish(material).name=name
  }
  const vertex=()=>basic(0xffffff,{vertexColors:true});
@@ -361,7 +354,7 @@ function buildCity(){
   for(let y=40;y<h;y+=98)for(let x of [16,496])c.fillRect(x,y,4,4)
  });
  finish(walls,basic(0xffffff,{map:panel,vertexColors:true}),'ring-barriers');
- finish(windows,basic(0xffffff,{map:glass,vertexColors:true}),mapId+'-skyline',1820);
+ finish(windows,skylineGlass(basic(0xffffff,{map:glass,vertexColors:true})),mapId+'-skyline',1820);
  finish(concrete,vertex(),'grade-separations');
  finish(env,vertex(),'piers-and-streetlights');
  finish(light,basic(0xffffff,{vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'city-lights');
@@ -372,7 +365,8 @@ function buildCity(){
 }
 // Same-lane commuters share a cruising speed. Slow down behind a stopped player.
 function commuter(i){
- if(chongqing||tokyo)return cqCommuter(i);
+ if(hongkong&&i%4===0)return hkTaxi();
+ if(chongqing||leftTraffic)return cqCommuter(i)
  const car=new THREE.Group(),suv=i%3===2;
  const shade=mesh(new THREE.PlaneGeometry(2.9,5.7),carShadow,car);
  shade.rotation.x=-Math.PI/2;shade.position.y=.018;
@@ -408,12 +402,12 @@ function resetTraffic(){
   a.road=i<count?(i%2?reverseRing:main):cityLinks[(i-count)%cityLinks.length];
   if(i<count){
    a.l=[44,102][i]??i*L/count;
-   a.lane=tokyo?[-1.625,-4.875,-4.875,-1.625][i%4]:[2,6,6,2][i%4];a.v=a.cruise=[19,26,16,23][i%4]
+   a.lane=hongkong?[-2,-6,-6,-2][i%4]:tokyo?[-1.625,-4.875,-4.875,-1.625][i%4]:[2,6,6,2][i%4];a.v=a.cruise=[19,26,16,23][i%4]
   }else{
    const k=i-count;
    const slot=k%cityLinks.length,n=Math.ceil((cityCount-slot)/cityLinks.length);
    a.l=((Math.floor(k/cityLinks.length)+(.31+slot*.618)%1)*a.road.len/n)%a.road.len;
-   a.lane=tokyo?-1.55:2.65;a.v=a.cruise=13+i%6
+   a.lane=hongkong?-2.65:tokyo?-1.55:2.65;a.v=a.cruise=13+i%6
   }
   a.q=sample(a.l,a.road,a.lane);a.root.visible=false
  }
@@ -430,7 +424,7 @@ function moveTraffic(dt){
  }
  for(const a of traffic){
   const c=cos(a.q.h),s=sin(a.q.h);
-  let goal=min(a.cruise,cityPace(a.road,a.l))*(cityWeather===3?.68:1);
+  let goal=min(a.cruise,cityPace(a.road,a.l))*(1-.32*vista.rain);
   const follow=(b,v)=>{
    if(abs((a.q.lift||0)-(b.lift||0))>2)return;
    const dx=b.x-a.q.x,ds=b.s-a.q.s,gap=dx*s+ds*c;
@@ -480,7 +474,7 @@ function cityFrame(){
  if(chongqing)cqTailLights();
  const q=cityMatch(p.x,p.s,p.lift||0),id=q?.street||0;
  let name=avenues[id].title;
- if(tokyo){
+ if(hongkong)name=hkRegion(q||p);else if(tokyo){
   const spots=[['新宿',-1120,750],['涩谷',-1080,-280],['皇居',-300,410],['东京站',260,470],['银座',650,220],['上野',760,970],['浅草',1170,1070],['晴空塔',1060,1430],['芝浦',1000,-680],['台场',1810,-850]];
   let nearestSpot=spots[0],distance=Infinity;
   for(const spot of spots){const d=hypot(p.x-spot[1],p.s-spot[2]);if(d<distance){distance=d;nearestSpot=spot}}

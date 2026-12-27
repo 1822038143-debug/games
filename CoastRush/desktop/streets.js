@@ -54,7 +54,7 @@ function buildStreets(ctx){
  // Tapered barriers terminate outside the crossing envelope. Grade-separated
  // routes retain their rails and have solid undersides, even over a junction.
  for(const road of avenues.slice(1)){
-  const id=road.street,bridge=chongqing||id>=7,ramp=id>=8;
+  const id=road.street,bridge=hongkong?id===5:chongqing||id>=7,ramp=!hongkong&&id>=8;
   for(let i=0;i<road.length-1;i++){
    const a=road[i],b=a.next,w=a.w,y=.062+id*.003;
    const band=(batch,x,z,h,c,u=0,v=1)=>batch.quad(pos(a,x,0,h),pos(a,z,0,h),pos(b,z,0,h),pos(b,x,0,h),color(c),a.l/14,b.l/14,u,v);
@@ -130,6 +130,7 @@ function buildStreets(ctx){
    }
   }
  }
+ if(hongkong){hkSigns(arrowBoard);return}
  if(chongqing){cqSigns(arrowBoard);return}
  for(const [id,d,back,name,en] of [
   [0,203,0,'← 长安街   ↑ 东三环','GUOMAO   /   CHANG’AN AVE'],

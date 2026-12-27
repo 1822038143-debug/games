@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
   await page.waitForSelector('#mountainRoute',{state:'attached'});
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('#destinations button').count(),5);
-  assert.equal(await page.locator('#atlas [data-map]').count(),5);
+  assert.equal(await page.locator('#atlas [data-map]').count(),8);
   await page.click('#aerial');
   for(let i=0;i<3;i++){
    assert.equal(await page.evaluate(()=>activeSite),i);

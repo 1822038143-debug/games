@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>COAST RUSH · 晴湾飞驰</title>
+<title>COAST RUSH v0.7 · 晴湾飞驰</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,7 +31,7 @@ window.addEventListener('error',showLoadError,true);
 <div id="hud">
 <header><div class="brand"><i></i>COAST<span>RUSH</span></div>
 <div class="event"><strong id="mode">自由驾驶</strong><span id="info">晴湾海岸</span></div>
-<div id="currentModel"></div><div id="race"></div><div id="region"></div></header>
+<div id="currentModel"></div><div id="race"></div><button id="ghostBadge" type="button" title="显示或隐藏幽灵车 · Y" hidden></button><div id="region"></div></header>
 <nav><button id="environment" title="切换季节 · N 或 Shift+点击切换昼夜"></button><button id="weather"></button><button id="garageKey">车库　G</button><button id="routes" title="赛道地图 Tab">地图</button><button id="sound" title="引擎音效 M" aria-label="引擎音效"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m16 9 6 6m0-6-6 6"/></svg></button><button id="pause" title="暂停 Esc" aria-label="暂停"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
 <div id="marker"><small id="gateName"></small><b id="distance"></b><em></em></div>
 <canvas id="map" width="500" height="500"></canvas>
@@ -51,12 +51,13 @@ window.addEventListener('error',showLoadError,true);
 <div id="overlay" hidden><div class="card">
 <div class="brand"><i></i>COAST<span>RUSH</span></div>
 <h1 id="title">已暂停</h1><div id="result"></div><div id="skillStats"></div>
+<section id="ghostReport" hidden></section>
 <div id="colors">车漆 </div>
 <button id="resume">继续驾驶</button><button id="start">重新开始环岛赛</button><button id="free">自由驾驶</button><button id="garagePause">打开车库　G</button><button id="change">赛道地图　Tab</button>
-<div class="guide">W / ↑ 加速　 S / ↓ 刹车或倒车　 A D / ← → 转向<br>空格 漂移　 Shift <span class="boostName">氮气</span>　 R 回到路面　 C 切换视角<br>Q / E 左右看　 Tab 地图　 H 路面<br>M 音效　 Esc 暂停　 Enter 开始比赛</div><small style="font-size:11px;color:#b7c1d1">Ferrari 458 Italia · vicent091036 / Three.js　环境 · Poly Haven</small>
+<div class="guide">W / ↑ 加速　 S / ↓ 刹车或倒车　 A D / ← → 转向<br>空格 漂移　 Shift <span class="boostName">氮气</span>　 R 回到路面　 C 切换视角<br>Q / E 左右看　 Tab 地图　 H 路面<br>Y 幽灵车　 L 画面　 V 驾驶设置　 Z / X 降升挡　 M 音效　 Esc 暂停　 Enter 开始比赛</div><small style="font-size:11px;color:#b7c1d1">Ferrari 458 Italia · vicent091036 / Three.js　环境 · Poly Haven</small>
 </div></div>
 <script src="../vendor/three.min.js"></script>
-<script src="routes.js"></script><script src="specs.js"></script><script src="muchen.js"></script><script src="passes.js"></script><script src="mountain.js"></script><script src="chongqing.js"></script><script src="maps.js"></script><script src="drive.js"></script><script src="urban.js"></script><script src="../textures.js"></script><script src="../asphalt.js"></script><script src="../sky-1.js"></script><script src="../sky-2.js"></script><script src="../sky-3.js"></script><script src="../sky-4.js"></script><script src="lighting.js"></script><script src="world.js"></script><script src="tunnels.js"></script><script src="songyun.js"></script><script src="highland.js"></script><script src="mountain-world.js"></script><script src="campus.js"></script><script src="../vehicle.js"></script><script src="car.js"></script><script src="sportback.js"></script><script src="models.js"></script><script src="su7.js"></script><script src="stage.js"></script><script src="streets.js"></script><script src="cq-world.js"></script><script src="tokyo.js"></script><script src="weather.js"></script><script src="beijing.js"></script><script src="environment.js"></script><script src="cq-ride.js"></script><script src="skills.js"></script><script src="game.js"></script>
-<script src="atlas.js"></script><script src="garage.js"></script><script src="city-ui.js"></script></body></html>
+<script src="routes.js"></script><script src="specs.js"></script><script src="muchen.js"></script><script src="passes.js"></script><script src="mountain.js"></script><script src="chongqing.js"></script><script src="hongkong.js"></script><script src="maps.js"></script><script src="dynamics.js"></script><script src="drive.js"></script><script src="urban.js"></script><script src="../textures.js"></script><script src="../asphalt.js"></script><script src="../sky-1.js"></script><script src="../sky-2.js"></script><script src="../sky-3.js"></script><script src="../sky-4.js"></script><script src="atmosphere.js"></script><script src="lighting.js"></script><script src="world.js"></script><script src="tunnels.js"></script><script src="songyun.js"></script><script src="highland.js"></script><script src="mountain-world.js"></script><script src="campus.js"></script><script src="../vehicle.js"></script><script src="car.js"></script><script src="sportback.js"></script><script src="models.js"></script><script src="su7.js"></script><script src="stage.js"></script><script src="streets.js"></script><script src="cq-world.js"></script><script src="hk-world.js"></script><script src="tokyo.js"></script><script src="weather.js"></script><script src="beijing.js"></script><script src="environment.js"></script><script src="cq-ride.js"></script><script src="skills.js"></script><script src="pace.js"></script><script src="ghost.js"></script><script src="game.js"></script>
+<script src="visual-ui.js"></script><script src="handling-ui.js"></script><script src="atlas.js"></script><script src="garage.js"></script><script src="city-ui.js"></script></body></html>
 
 

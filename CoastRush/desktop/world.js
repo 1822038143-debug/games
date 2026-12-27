@@ -244,13 +244,30 @@ ${cityMode?' tile.y*= '+(Math.round(L/4)/(L/4)).toFixed(9)+';':''}
  vec3 asphaltCol=texture2D(map,tile).rgb;
  vec3 eye=normalize(cameraPosition-wp);
  float fres=pow(1.-max(0.,eye.y),6.);
- float glint=pow(max(0.,dot(reflect(-eye,normalize(vec3(nor.x*.26,1.,nor.y*.26))),normalize(vec3(-.405,.192,-.875)))),19.);
+ float glint=pow(max(0.,dot(reflect(-eye,normalize(vec3(nor.x*.26,1.,nor.y*.26))),solarDir)),19.);
  float lane=cos(vMapUv.x*50.26548);
  float wet=smoothstep(.05,.24,texture2D(map,vMapUv*.76).r);
  float speckle=texture2D(roadN,wp.xz*.55).b;
  float tire=pow(.5+.5*cos(vMapUv.x*50.26548),2.);
  vec3 sheen=mix(vec3(.19,.28,.36),vec3(.8,.66,.44),glint);
  outgoingLight=asphaltCol*(.54-.115*tire-.18*wet)+sheen*fres*(.08+.37*wet)*speckle+glint*vec3(.44,.33,.22)*(.36+nor.x*.2);
+ // Road-space wear, inset cast-iron covers and sealed joints.
+ float roadRange=distance(cameraPosition,wp);
+ float wearTint=1.;
+ if(detailLevel>.5&&roadRange<74.){
+  vec2 m=vec2(vMapUv.x*22.,vMapUv.y*14.);
+  float seed=fract(sin(floor(m.y/39.)*17.39)*731.62);
+  vec2 local=vec2(m.x-4.-14.*seed,mod(m.y,39.)-13.);
+  float joint=abs(local.y-4.*sin(local.x*.4)-.27*sin(local.x*2.)-.064*sin(local.x*13.)-.022*nor.x);
+  float seal=(1.-smoothstep(.009,.027+fwidth(joint),joint))*smoothstep(.33,.73,seed);
+  vec2 box=abs(local-vec2(1.4,7.))+.04*nor.xy;
+  float repairArea=1.-smoothstep(.0,.08,max(box.x-1.05,box.y-1.68));
+  float ring=length(local);
+  float iron=1.-smoothstep(.34,.36+fwidth(ring),ring);
+  float grate=.34+.29*step(0.,sin(local.x*104.)*sin(local.y*104.))+.32*smoothstep(.28,.32,ring);
+  float skid=.5+.5*cos((m.x+.18*sin(m.y*.21))*3.8);
+  wearTint=mix(1.,mix(1.-.23*repairArea-.53*seal-.14*pow(skid,8.)*smoothstep(.1,.5,seed),grate,iron),1.-smoothstep(18.,72.,roadRange));
+ }
  outgoingLight*=.76+.24*smoothstep(.0,.15,min(vMapUv.x,1.-vMapUv.x));
 ${rally?` // Trail wear follows lateral position and distance through the bend.
  float passMask=${muchen?'1.':'smoothstep(8910.,9010.,vMapUv.y*14.)*(1.-smoothstep(9580.,9670.,vMapUv.y*14.))'};
@@ -285,6 +302,25 @@ ${rally?` // Trail wear follows lateral position and distance through the bend.
  float film=.42+.54*pooled+.13*tire;
  ${rally?'film=mix(film,.22+.42*pooled+.32*rut,passMask);':''}
  outgoingLight=wetSurface(outgoingLight,wp,nor,eye,film);
+ float vehicleShade=0.;
+ if(dayLight>.05&&roadRange<70.){
+  for(int i=0;i<5;i++){
+   vec4 car=carFoot[i];vec3 delta=wp-car.xyz;
+   if(abs(delta.y)>2.||dot(delta.xz,delta.xz)>121.)continue;
+   vec2 axis=vec2(sin(car.w),-cos(car.w));
+   vec2 shift=solarDir.xz/max(.18,solarDir.y)*.59;
+   vec2 local=delta.xz+shift;
+   vec2 crossAxis=vec2(axis.y,-axis.x);
+   vec2 ext=vec2(.90,2.07)+abs(vec2(dot(shift,crossAxis),dot(shift,axis)))*.86;
+   vec2 offset=abs(vec2(dot(local,crossAxis),dot(local,axis)))-ext;
+   vehicleShade=max(vehicleShade,1.-smoothstep(-.19,.22,max(offset.x,offset.y)));
+  }
+ }
+ vec3 ray=reflect(-eye,normalize(vec3(nor.x*.25,1.,nor.y*.27)));
+ float streak=pow(max(0.,dot(ray,solarDir)),165.)*duskGlow*(1.-nearShade);
+ outgoingLight+=vec3(1.,.54,.18)*streak*(.12+rainGloss*.78)*(.63+nor.x);
+ outgoingLight*=wearTint*(1.-.56*vehicleShade*dayLight);
+ 
  #endif
  ${rally&&(b===paving||b===lines)?tunnels.map(t=>`
  if(wp.x>=${t.from}.&&wp.x<=${t.to}.&&abs(-wp.z-(${t.s.toFixed(3)}))<12.5){
@@ -438,6 +474,8 @@ function landscape(){
  shade.finish(basic(0x231832,{map:soft,transparent:true,depthWrite:false}));
 }
 if(mapId==='coast')landscape();
+
+
 
 
 

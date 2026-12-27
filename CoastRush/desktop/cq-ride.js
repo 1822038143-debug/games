@@ -155,7 +155,7 @@ function cqAudio(now,kmh) {
  const cabin=camMode===3;
  const velocity=min(1,kmh/230);
  const rolling=min(1,kmh/28);
- const water=cityWeather>=2 && !cqCovered;
+ const water=wetUniforms.rainGloss.value>.08 && !cqCovered;
  const load=body?.load||0;
  const update=(param,value,delay=.065)=>param.setTargetAtTime(value,now,delay);
  const bank=cqMix;
@@ -166,11 +166,9 @@ function cqAudio(now,kmh) {
  update(bank.road,rolling*(.09+.17*velocity+(water?.24:0)));
  update(bank.scrub,rolling*max(p.drift,body?.slip||0)*.55);
  update(bank.joint,Math.min(1,abs(body?.heaveRate||0)*9),.014);
- const wiping=cabin && cityWeather===3 && !cqCovered;
+ const wiping=cabin && vista.rain>.005 && !cqCovered;
  update(bank.blade,wiping?.16*abs(sin(rainTime.value*6.7)):0,.025);
- const gear=Number(gearAt(kmh))||1;
- const fraction=kmh/(activeSpec.limit/activeSpec.gears*1.07);
- const engine=activeSpec.rev*(36+min(65,kmh*1.13)+64*(fraction-gear+1));
+ const engine=activeSpec.rev*(36+128*(p.revs||0));
  const electric=activeSpec.electric;
  const hz=electric?76+kmh*2.9:engine;
  const level=electric?rolling*(.12+.21*abs(load)+.1*(p.regen||0)):.45+.42*max(0,load);

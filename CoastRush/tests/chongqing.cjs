@@ -63,7 +63,7 @@ assert.ok(await page.isVisible('#meter'));
 await go('chongqing');
 console.log(await page.evaluate(()=>[avenues.reduce((n,a)=>n+a.len,0),cityEvents.map(e=>[e.name,e.route.len]),cityStarts]));
 await shot('start');
-assert.ok(await page.evaluate(()=>mapId==='chongqing'&&cityEvents.length===6&&cityStarts.length===8&&cityEvents.every(e=>e.key.startsWith('cr-cq-'))));
+assert.ok(await page.evaluate(()=>mapId==='chongqing'&&cityEvents.length===7&&cityEvents[6].solo&&cityStarts.length===8&&cityEvents.every(e=>e.key.startsWith('cr-cq-'))));
 const press=key=>page.keyboard.press(key);
 assert.ok(await page.evaluate(()=>{
  const a=traffic[0],q=a.q;

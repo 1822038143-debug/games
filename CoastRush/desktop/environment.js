@@ -23,13 +23,18 @@ function applyEnvironment(){
  lastProbe.setScalar(1e6);wetFirst=true;
  document.getElementById('environment').textContent=season.name+'季 · '+(nightMode?'夜':'昼')
 }
-function toggleDayNight(){if(cityMode){setCityWeather(nightMode?0:1);return}nightMode=!nightMode;applyEnvironment();tell(nightMode?'夜间驾驶':'日间驾驶')}
+function toggleDayNight(){
+ if(cityMode&&racing()&&cityEvent===4){tell('暴雨穿城 · 天气固定');return}
+ const next=!nightMode;autoSky();
+ if(cityMode){setCityWeather(next?1:0);return}
+ nightMode=next;vista.baseNight=nightMode;applyEnvironment();tell(nightMode?'夜间驾驶':'日间驾驶')
+}
 document.getElementById('environment').onclick=e=>{
  if(e.shiftKey)return toggleDayNight();
  seasonIndex=(seasonIndex+1)%seasons.length;
  applyEnvironment();tell('切换到'+seasons[seasonIndex].name+'季')
 };
-applyEnvironment();
+applyEnvironment();initSky();
 
 const snowFx=muchen?(()=>{
  const geo=new THREE.BufferGeometry(),points=new Float32Array(220*3);

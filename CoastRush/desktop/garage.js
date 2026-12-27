@@ -57,6 +57,7 @@ function selectModel(i){
  if(roster[preview].root.parent===studio)scene.add(roster[preview].root);
  preview=(i+fleet.length)%fleet.length;
  let model=roster[preview],spec=model.spec;
+ results[preview]=trial(spec);
  model.root.traverse(o=>{if(o.isMesh)o.visible=true});
  model.far=false;model.root.visible=true;studio.add(model.root);
  model.root.position.set(0,0,0);model.root.rotation.set(0,0,0);model.shell.rotation.set(0,0,0);model.shell.position.y=0;
@@ -65,7 +66,7 @@ function selectModel(i){
  for(let j of model.jets)j.visible=false;
  for(let light of model.brakes)light.material.opacity=.29;
  choices.forEach((c,k)=>c.classList.toggle('selected',k===preview));
- $('gClass').textContent=spec.make.toUpperCase()+'　/　'+spec.style;
+ $('gClass').textContent=spec.make.toUpperCase()+'　/　'+spec.layout+' · '+spec.style;
  $('gName').textContent=spec.name;$('gDesc').textContent=spec.text;
  $('stats').innerHTML=['公路极速','0–100 km/h','百公里时速刹停','草地极速'].map((label,k)=>'<div><span>'+label+'</span><b>'+results[preview][k]+' <small>'+['km/h','s','m','km/h'][k]+'</small></b></div>').join('');
  $('applyCar').textContent=preview===activeIndex?'确认并返回　↵':racing()&&!finished?'换车并重新开赛　↵':'驾驶这辆车　↵';
@@ -98,6 +99,7 @@ function exitGarage(save){
  assignGrid();clearKeys();
  if(!change)rivals=previousGrid;
  Array.from($('colors').children).forEach((c,i)=>c.classList.toggle('active',paintColors[i]===selectedPaint(activeSpec)));
+ if(change){setRoadGear(p,activeSpec);p.chassis=undefined;p.revs=0}
  if(change&&racing()){begin(!finished);draw(0);return}
  paused=finished||(!save&&comingFromMenu);$('overlay').hidden=!paused;
  pose(player,p,0);view(0,true);draw(0);

@@ -98,7 +98,7 @@ function checkGround(){
 // Test the visible structure triangles against the drivable corridor, including
 // overhead decks and vertical surfaces missed by downward pavement samples.
 function checkClearance(){
- const names=tokyo?['grade-separations','piers-and-streetlights','tokyo-skyline','city-lights','tokyo-shopfronts','tokyo-pavements','street-bulbs']:rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:[...(chongqing?['city-lights','terrain']:['urban-trees']),'grade-separations',mapId+'-skyline','piers-and-streetlights','ring-barriers'];
+ const names=hongkong?['grade-separations','piers-and-streetlights','hongkong-skyline','city-lights','street-bulbs','ring-barriers','Nathan Road neon','Hong Kong Island and Kowloon','Victoria Harbour']:tokyo?['grade-separations','piers-and-streetlights','tokyo-skyline','city-lights','tokyo-shopfronts','tokyo-pavements','street-bulbs']:rally?['pine-trunks',...tunnels.flatMap(t=>['-rock-shell','-portal','-walls','-roof'].map(s=>t.name+s))]:[...(chongqing?['city-lights','terrain']:['urban-trees']),'grade-separations',mapId+'-skyline','piers-and-streetlights','ring-barriers'];
  const boxes=new Map();
  for(const road of (cityMode?avenues:roads))for(let d=0;d<road.len;d+=2){
   const q=sample(d,road),keyName=key(q.x,q.s);
@@ -199,7 +199,7 @@ function driveRace(side){
     assert.ok(terrain.samples>1000&&!terrain.overlap&&!terrain.missing);
     if(process.env.COASTRUSH_TERRAIN_ONLY==='1'){assert.deepEqual(errors,[]);continue}
     await shot('start');
-    if(['beijing','chongqing','tokyo','muchen','rally'].includes(map)){
+    if(['beijing','chongqing','hongkong','tokyo','muchen','rally'].includes(map)){
      const clearance=await page.evaluate(checkClearance);
      console.log('clearance',clearance);
      assert.ok(clearance.tested>10000&&!clearance.hits.length);
